@@ -34,7 +34,7 @@ export function SessionRow({
   quick?: boolean;
 }) {
   const { db, saveSession } = useStore();
-  const { openSession } = useForms();
+  const { openSession, sessionDone } = useForms();
   const c = db.clients[s.clientId];
   const d = parseLocal(s.start);
   const endMin = d.getHours() * 60 + d.getMinutes() + s.duration;
@@ -64,7 +64,14 @@ export function SessionRow({
       </button>
       {quick && s.status === 'planned' && (
         <div className="srow-quick">
-          <button className="qbtn ok" onClick={() => saveSession({ ...s, status: 'done' })} aria-label="Yapıldı">
+          <button
+            className="qbtn ok"
+            onClick={() => {
+              saveSession({ ...s, status: 'done' });
+              sessionDone(s.id);
+            }}
+            aria-label="Yapıldı"
+          >
             <Icon name="check" size={18} />
             <span>Yapıldı</span>
           </button>

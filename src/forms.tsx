@@ -1,23 +1,26 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from './store';
 import { AGE_LABEL, MODE_LABEL, type AgeGroup, type ID, type PaymentMethod, type SessionMode, type SessionStatus } from './types';
 import { Field, Icon, Sheet, STATUS_LABEL } from './ui';
 import { activeClients, clientLedger, conflicts } from './lib/ledger';
-import { addDays, formatDayLong, parseLocal, toDateKey, todayKey } from './lib/dates';
+import { addDays, formatDayLong, formatDayShort, parseLocal, toDateKey, todayKey } from './lib/dates';
 import { money, parseMoney, shareOrDownload, waPhone } from './lib/util';
 import { buildICS } from './lib/ics';
-import { suggestForClient, suggestForMode, type Suggestion } from './lib/suggest';
+import { nextDate, suggestForClient, suggestForMode, upcomingSession, usualIntervalWeeks, type Suggestion } from './lib/suggest';
 
 type Open =
   | { kind: 'session'; id?: ID; date?: string; time?: string; clientId?: ID }
   | { kind: 'client'; id?: ID }
   | { kind: 'payment'; id?: ID; clientId?: ID }
+  | { kind: 'next'; sessionId: ID }
   | null;
 
 interface Forms {
   openSession(o?: { id?: ID; date?: string; time?: string; clientId?: ID }): void;
   openClient(id?: ID): void;
   openPayment(o?: { id?: ID; clientId?: ID }): void;
+  /** Seans tamamlandı: danışanın planlı sonraki seansı yoksa “sıradaki seans” penceresini aç */
+  sessionDone(sessionId: ID): void;
 }
 
 const Ctx = createContext<Forms | null>(null);
@@ -30,6 +33,7 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       openSession: (o = {}) => setOpen({ kind: 'session', ...o }),
       openClient: (id) => setOpen({ kind: 'client', id }),
       openPayment: (o = {}) => setOpen({ kind: 'payment', ...o }),
+      sessionDone: (sessionId) => setOpen({ kind: 'next', sessionId }),
     }),
     [],
   );
@@ -40,6 +44,7 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       {open?.kind === 'session' && <SessionForm {...open} onClose={close} />}
       {open?.kind === 'client' && <ClientForm id={open.id} onClose={close} />}
       {open?.kind === 'payment' && <PaymentForm id={open.id} clientId={open.clientId} onClose={close} />}
+      {open?.kind === 'next' && <NextSessionGate sessionId={open.sessionId} onClose={close} openSession={api.openSession} />}
     </Ctx.Provider>
   );
 }
@@ -62,6 +67,7 @@ const moneyStr = (n: number | undefined) => (n ? String(n).replace('.', ',') : '
 function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: string; time?: string; clientId?: ID; onClose: () => void }) {
   const st = useStore();
   const { db } = st;
+  const forms = useForms();
   const existing = id ? db.sessions[id] : undefined;
   const clients = activeClients(db);
 
@@ -145,7 +151,8 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
         ageGroup,
       });
     } else {
-      st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, ageGroup, notes: notes.trim() || undefined });
+      const saved = st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, ageGroup, notes: notes.trim() || undefined });
+      if (status === 'done' && existing?.status !== 'done') return forms.sessionDone(saved.id);
     }
     onClose();
   };
@@ -533,6 +540,123 @@ function PaymentForm({ id, clientId, onClose }: { id?: ID; clientId?: ID; onClos
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="İsteğe bağlı" />
       </Field>
       <p className="muted small">Ödemeler, danışanın en eski ödenmemiş seansından başlayarak otomatik olarak seanslara dağıtılır.</p>
+    </Sheet>
+  );
+}
+
+// ======================= SIRADAKİ SEANS =======================
+/** Danışanın zaten planlı bir sonraki seansı varsa hiçbir şey göstermez */
+function NextSessionGate({ sessionId, onClose, openSession }: { sessionId: ID; onClose: () => void; openSession: Forms['openSession'] }) {
+  const { db } = useStore();
+  const s = db.sessions[sessionId];
+  // Pencere açıkken oluşturulan seans yüzünden kapanmasın diye ilk durumu sabitle
+  const [show] = useState(() => !!s && !!db.clients[s.clientId] && !upcomingSession(db, s.clientId));
+  useEffect(() => {
+    if (!show) onClose();
+  }, [show, onClose]);
+  if (!show || !s) return null;
+  return <NextSessionForm sessionId={sessionId} onClose={onClose} openSession={openSession} />;
+}
+
+function NextSessionForm({ sessionId, onClose, openSession }: { sessionId: ID; onClose: () => void; openSession: Forms['openSession'] }) {
+  const st = useStore();
+  const { db } = st;
+  const done = db.sessions[sessionId]!;
+  const client = db.clients[done.clientId]!;
+  const [weeks, setWeeks] = useState(() => usualIntervalWeeks(db, done.clientId));
+  const [day, setDay] = useState(() => nextDate(done.start, weeks));
+  const [hm, setHm] = useState(done.start.slice(11, 16));
+  const [repeat, setRepeat] = useState(false);
+  const sg = suggestForClient(db, done.clientId);
+  const fee = sg?.fee ?? done.fee;
+  const start = `${day}T${hm}`;
+  const clash = conflicts(db, start, done.duration).filter((x) => x.status !== 'cancelled');
+
+  const pickWeeks = (w: number) => {
+    setWeeks(w);
+    setDay(nextDate(done.start, w));
+  };
+
+  const create = () => {
+    if (!day || !hm) return alert('Tarih ve saat seçin.');
+    const base = { clientId: done.clientId, duration: done.duration, fee, mode: done.mode, ageGroup: done.ageGroup };
+    if (repeat) st.createSeries({ ...base, startDate: day, time: hm, intervalWeeks: weeks });
+    else st.saveSession({ ...base, start, status: 'planned' });
+    onClose();
+  };
+
+  const options: [number, string][] = [
+    [1, '1 hafta sonra'],
+    [2, '2 hafta sonra'],
+    [4, '4 hafta sonra'],
+  ];
+
+  return (
+    <Sheet
+      title="Sıradaki seans"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            Şimdilik değil
+          </button>
+          <button className="btn primary grow" onClick={create}>
+            {repeat ? 'Seriyi oluştur' : 'Seansı oluştur'}
+          </button>
+        </>
+      }
+    >
+      <div className="done-banner">
+        <Icon name="check" size={20} />
+        <span>
+          <strong>{client.name}</strong> ile seans tamamlandı. Sıradaki seans belli mi?
+        </span>
+      </div>
+      <div className="next-options">
+        {options.map(([w, label]) => {
+          const d = nextDate(done.start, w);
+          return (
+            <button key={w} type="button" className={weeks === w && day === d ? 'on' : ''} onClick={() => pickWeeks(w)}>
+              <strong>{label}</strong>
+              <span>
+                {formatDayShort(parseLocal(d))} {hm}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="row2">
+        <Field label="Tarih">
+          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field label="Saat">
+          <input type="time" value={hm} step={300} onChange={(e) => setHm(e.target.value)} />
+        </Field>
+      </div>
+      {clash.length > 0 && (
+        <div className="warn">
+          <Icon name="alert" size={18} /> Bu saatte başka seans var: {clash.map((c) => `${db.clients[c.clientId]?.name ?? '?'} ${c.start.slice(11)}`).join(', ')}
+        </div>
+      )}
+      <p className="muted small">
+        {MODE_LABEL[done.mode ?? 'yuzyuze']}
+        {done.ageGroup ? ` • ${AGE_LABEL[done.ageGroup]}` : ''} • {done.duration} dk • {money(fee)}
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
+        <span>
+          <Icon name="repeat" size={18} /> Bundan sonra {weeks === 1 ? 'her hafta' : `${weeks} haftada bir`} bu saatte tekrarla
+        </span>
+      </label>
+      <button
+        className="link small"
+        onClick={() => {
+          onClose();
+          openSession({ clientId: done.clientId, date: day, time: hm });
+        }}
+      >
+        Diğer ayrıntıları değiştirerek planla…
+      </button>
     </Sheet>
   );
 }

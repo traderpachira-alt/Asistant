@@ -1241,3 +1241,57 @@ code {
   background: var(--warn-soft);
   color: var(--warn);
 }
+
+/* ---------- Sıradaki seans ---------- */
+.done-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--ok-soft);
+  color: var(--ok);
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.done-banner strong {
+  color: var(--text);
+}
+
+.done-banner svg {
+  flex: none;
+}
+
+.next-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.next-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.next-options button strong {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.next-options button.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.next-options button.on strong {
+  color: var(--primary);
+}

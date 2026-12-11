@@ -1,4 +1,5 @@
 import type { AgeGroup, DB, ID, Session, SessionMode } from '../types';
+import { addDays, parseLocal, toDateKey, toLocalISO } from './dates';
 
 /** En son girilen kayıt: önce elle düzenlenen (updatedAt), eşitse tarihi en yeni olan */
 function latest(list: Session[]): Session | undefined {
@@ -32,4 +33,38 @@ export function suggestForClient(db: DB, clientId: ID): Suggestion | null {
 export function suggestForMode(db: DB, mode: SessionMode, clientId: ID): Suggestion | null {
   const last = latest(Object.values(db.sessions).filter((s) => s.clientId === clientId && (s.mode ?? 'yuzyuze') === mode));
   return last ? { duration: last.duration, fee: last.fee } : null;
+}
+
+/** Danışanın bugünden sonra planlı seansı var mı */
+export function upcomingSession(db: DB, clientId: ID, now = new Date()): Session | undefined {
+  const nowKey = toLocalISO(now);
+  let best: Session | undefined;
+  for (const s of Object.values(db.sessions)) {
+    if (s.clientId !== clientId || s.status !== 'planned' || s.start < nowKey) continue;
+    if (!best || s.start < best.start) best = s;
+  }
+  return best;
+}
+
+/** Danışanın alışılmış seans aralığı (hafta): son seanslar arasındaki boşluğun ortancası, 1/2/4'e yuvarlanır */
+export function usualIntervalWeeks(db: DB, clientId: ID): number {
+  const days = Object.values(db.sessions)
+    .filter((s) => s.clientId === clientId && (s.status === 'done' || s.status === 'noshow'))
+    .map((s) => parseLocal(s.start.slice(0, 10)).getTime() / 86400000)
+    .sort((a, b) => a - b)
+    .slice(-5);
+  const gaps: number[] = [];
+  for (let i = 1; i < days.length; i++) gaps.push(Math.round(days[i]! - days[i - 1]!));
+  if (!gaps.length) return 1;
+  gaps.sort((a, b) => a - b);
+  const median = gaps[Math.floor(gaps.length / 2)]!;
+  return median >= 21 ? 4 : median >= 11 ? 2 : 1;
+}
+
+/** Tamamlanan seanstan n hafta sonrası; bugünden önceye düşerse ileri kaydırılır */
+export function nextDate(fromStart: string, weeks: number, now = new Date()): string {
+  const today = toDateKey(now);
+  let d = addDays(parseLocal(fromStart.slice(0, 10)), weeks * 7);
+  for (let i = 0; i < 60 && toDateKey(d) <= today; i++) d = addDays(d, weeks * 7);
+  return toDateKey(d);
 }
