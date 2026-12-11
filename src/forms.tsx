@@ -5,14 +5,14 @@ import { Field, Icon, Sheet, STATUS_LABEL } from './ui';
 import { activeClients, clientLedger, conflicts } from './lib/ledger';
 import { addDays, formatDayLong, formatDayShort, parseLocal, toDateKey, todayKey } from './lib/dates';
 import { money, parseMoney, shareOrDownload, waPhone } from './lib/util';
-import { buildICS } from './lib/ics';
+import { buildICS, buildSeriesICS } from './lib/ics';
 import { nextDate, suggestForClient, suggestForMode, upcomingSession, usualIntervalWeeks, type Suggestion } from './lib/suggest';
 
 type Open =
   | { kind: 'session'; id?: ID; date?: string; time?: string; clientId?: ID }
   | { kind: 'client'; id?: ID }
   | { kind: 'payment'; id?: ID; clientId?: ID }
-  | { kind: 'next'; sessionId: ID }
+  | { kind: 'next'; sessionId: ID; variant: 'done' | 'plan' }
   | null;
 
 interface Forms {
@@ -21,6 +21,8 @@ interface Forms {
   openPayment(o?: { id?: ID; clientId?: ID }): void;
   /** Seans tamamlandı: danışanın planlı sonraki seansı yoksa “sıradaki seans” penceresini aç */
   sessionDone(sessionId: ID): void;
+  /** Planlama listesinden: danışanın son seansına göre sıradaki seansı planla */
+  planNext(lastSessionId: ID): void;
 }
 
 const Ctx = createContext<Forms | null>(null);
@@ -33,7 +35,8 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       openSession: (o = {}) => setOpen({ kind: 'session', ...o }),
       openClient: (id) => setOpen({ kind: 'client', id }),
       openPayment: (o = {}) => setOpen({ kind: 'payment', ...o }),
-      sessionDone: (sessionId) => setOpen({ kind: 'next', sessionId }),
+      sessionDone: (sessionId) => setOpen({ kind: 'next', sessionId, variant: 'done' }),
+      planNext: (sessionId) => setOpen({ kind: 'next', sessionId, variant: 'plan' }),
     }),
     [],
   );
@@ -44,7 +47,12 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       {open?.kind === 'session' && <SessionForm {...open} onClose={close} />}
       {open?.kind === 'client' && <ClientForm id={open.id} onClose={close} />}
       {open?.kind === 'payment' && <PaymentForm id={open.id} clientId={open.clientId} onClose={close} />}
-      {open?.kind === 'next' && <NextSessionGate sessionId={open.sessionId} onClose={close} openSession={api.openSession} />}
+      {open?.kind === 'next' &&
+        (open.variant === 'done' ? (
+          <NextSessionGate sessionId={open.sessionId} onClose={close} openSession={api.openSession} />
+        ) : (
+          <NextSessionForm sessionId={open.sessionId} variant="plan" onClose={close} openSession={api.openSession} />
+        ))}
     </Ctx.Provider>
   );
 }
@@ -567,41 +575,65 @@ function NextSessionGate({ sessionId, onClose, openSession }: { sessionId: ID; o
     if (!show) onClose();
   }, [show, onClose]);
   if (!show || !s) return null;
-  return <NextSessionForm sessionId={sessionId} onClose={onClose} openSession={openSession} />;
+  return <NextSessionForm sessionId={sessionId} variant="done" onClose={onClose} openSession={openSession} />;
 }
 
-function NextSessionForm({ sessionId, onClose, openSession }: { sessionId: ID; onClose: () => void; openSession: Forms['openSession'] }) {
+function NextSessionForm({
+  sessionId,
+  variant,
+  onClose,
+  openSession,
+}: {
+  sessionId: ID;
+  variant: 'done' | 'plan';
+  onClose: () => void;
+  openSession: Forms['openSession'];
+}) {
   const st = useStore();
   const { db } = st;
   const done = db.sessions[sessionId]!;
   const client = db.clients[done.clientId]!;
   const [weeks, setWeeks] = useState(() => usualIntervalWeeks(db, done.clientId));
-  const [day, setDay] = useState(() => nextDate(done.start, weeks));
+  // Zamanında ise son seanstan 1/2/4 hafta sonrası; seans çoktan geçmişse son seansın gününe denk gelen en yakın tarih ve sonraki haftalar
+  const doneDay = parseLocal(done.start.slice(0, 10));
+  const onTime = nextDate(done.start, 1) === toDateKey(addDays(doneDay, 7));
+  const nearest = nextDate(done.start, 1);
+  const options: { label: string; date: string; weeks?: number }[] = onTime
+    ? [1, 2, 4].map((w) => ({ label: `${w} hafta sonra`, date: nextDate(done.start, w), weeks: w }))
+    : [
+        { label: 'En yakın', date: nearest },
+        { label: '+1 hafta', date: toDateKey(addDays(parseLocal(nearest), 7)) },
+        { label: '+2 hafta', date: toDateKey(addDays(parseLocal(nearest), 14)) },
+      ];
+  const [day, setDay] = useState(() => (onTime ? nextDate(done.start, weeks) : nearest));
   const [hm, setHm] = useState(done.start.slice(11, 16));
   const [repeat, setRepeat] = useState(false);
+  const [toCal, setToCal] = useState(st.local.addToCalendar ?? true);
   const sg = suggestForClient(db, done.clientId);
   const fee = sg?.fee ?? done.fee;
   const start = `${day}T${hm}`;
   const clash = conflicts(db, start, done.duration).filter((x) => x.status !== 'cancelled');
 
-  const pickWeeks = (w: number) => {
-    setWeeks(w);
-    setDay(nextDate(done.start, w));
+  const pick = (o: (typeof options)[number]) => {
+    if (o.weeks) setWeeks(o.weeks);
+    setDay(o.date);
   };
 
   const create = () => {
     if (!day || !hm) return alert('Tarih ve saat seçin.');
     const base = { clientId: done.clientId, duration: done.duration, fee, mode: done.mode, ageGroup: done.ageGroup };
-    if (repeat) st.createSeries({ ...base, startDate: day, time: hm, intervalWeeks: weeks });
-    else st.saveSession({ ...base, start, status: 'planned' });
+    if (toCal !== (st.local.addToCalendar ?? true)) st.updateLocal({ addToCalendar: toCal });
+    // Planlanınca "bu hafta değil" ertelemesi kalksın
+    if (client.planSnoozeUntil) st.saveClient({ ...client, planSnoozeUntil: undefined });
+    if (repeat) {
+      const series = st.createSeries({ ...base, startDate: day, time: hm, intervalWeeks: weeks });
+      if (toCal) shareOrDownload(`seans-serisi-${day}.ics`, buildSeriesICS(db, series), 'text/calendar');
+    } else {
+      const created = st.saveSession({ ...base, start, status: 'planned' });
+      if (toCal) shareOrDownload(`seans-${day}.ics`, buildICS(db, [created]), 'text/calendar');
+    }
     onClose();
   };
-
-  const options: [number, string][] = [
-    [1, '1 hafta sonra'],
-    [2, '2 hafta sonra'],
-    [4, '4 hafta sonra'],
-  ];
 
   return (
     <Sheet
@@ -618,24 +650,29 @@ function NextSessionForm({ sessionId, onClose, openSession }: { sessionId: ID; o
         </>
       }
     >
-      <div className="done-banner">
-        <Icon name="check" size={20} />
+      <div className={`done-banner ${variant === 'plan' ? 'plan' : ''}`}>
+        <Icon name={variant === 'done' ? 'check' : 'phone'} size={20} />
         <span>
-          <strong>{client.name}</strong> ile seans tamamlandı. Sıradaki seans belli mi?
+          {variant === 'done' ? (
+            <>
+              <strong>{client.name}</strong> ile seans tamamlandı. Sıradaki seans belli mi?
+            </>
+          ) : (
+            <>
+              <strong>{client.name}</strong> • son seans {formatDayShort(parseLocal(done.start))} ({STATUS_LABEL[done.status].toLocaleLowerCase('tr')})
+            </>
+          )}
         </span>
       </div>
       <div className="next-options">
-        {options.map(([w, label]) => {
-          const d = nextDate(done.start, w);
-          return (
-            <button key={w} type="button" className={weeks === w && day === d ? 'on' : ''} onClick={() => pickWeeks(w)}>
-              <strong>{label}</strong>
-              <span>
-                {formatDayShort(parseLocal(d))} {hm}
-              </span>
-            </button>
-          );
-        })}
+        {options.map((o) => (
+          <button key={o.label} type="button" className={day === o.date ? 'on' : ''} onClick={() => pick(o)}>
+            <strong>{o.label}</strong>
+            <span>
+              {formatDayShort(parseLocal(o.date))} {hm}
+            </span>
+          </button>
+        ))}
       </div>
       <div className="row2">
         <Field label="Tarih">
@@ -658,6 +695,12 @@ function NextSessionForm({ sessionId, onClose, openSession }: { sessionId: ID; o
         <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
         <span>
           <Icon name="repeat" size={18} /> Bundan sonra {weeks === 1 ? 'her hafta' : `${weeks} haftada bir`} bu saatte tekrarla
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={toCal} onChange={(e) => setToCal(e.target.checked)} />
+        <span>
+          <Icon name="calendar" size={18} /> iPhone Takvimi’ne de ekle
         </span>
       </label>
       <button

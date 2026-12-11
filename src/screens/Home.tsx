@@ -7,6 +7,8 @@ import { allLedgers, debtSummary, monthReport, overdueSessions, sessionsOnDay } 
 import { addDays, formatDayLong, toDateKey } from '../lib/dates';
 import { isIOS, isStandalone, money, sortBy } from '../lib/util';
 import { InstallGuide } from './Install';
+import { PlanSection } from './Planning';
+import { isPlanDay } from '../lib/planning';
 
 export function Home() {
   const { db, local, syncState, updateLocal } = useStore();
@@ -99,6 +101,8 @@ export function Home() {
         </button>
       </div>
 
+      {isPlanDay(db) && <PlanSection />}
+
       {overdue.length > 0 && (
         <section>
           <h2 className="section-title danger">
@@ -139,6 +143,8 @@ export function Home() {
           <Empty>Yarın seans yok.</Empty>
         )}
       </section>
+
+      {!isPlanDay(db) && <PlanSection />}
 
       {debtors.length > 0 && (
         <section>

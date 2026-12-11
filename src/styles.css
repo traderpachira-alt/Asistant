@@ -1312,3 +1312,56 @@ code {
   font-weight: 700;
   line-height: 1.8;
 }
+
+/* ---------- Haftalık planlama ---------- */
+.plan-today {
+  background: var(--primary-soft);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-left: -4px;
+  margin-right: -4px;
+}
+
+.plan-today .section-title {
+  margin-top: 0 !important;
+  color: var(--primary);
+}
+
+.plan-row {
+  background: var(--card);
+  padding: 10px 14px 12px;
+}
+
+.plan-main {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+}
+
+.plan-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.plan-actions .qbtn {
+  text-decoration: none;
+  color: var(--text);
+}
+
+.plan-actions .qbtn.ok {
+  color: var(--ok);
+}
+
+.muted-link {
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.done-banner.plan {
+  background: var(--primary-soft);
+  color: var(--primary);
+}

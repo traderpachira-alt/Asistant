@@ -7,6 +7,7 @@ import { ClientDetail, Clients } from './screens/Clients';
 import { Payments } from './screens/Payments';
 import { Settings } from './screens/Settings';
 import { overdueSessions } from './lib/ledger';
+import { isPlanDay, needsPlanning } from './lib/planning';
 
 const TABS = [
   { path: '', label: 'Özet', icon: 'home' },
@@ -22,7 +23,8 @@ export function App() {
 
   const [r0 = '', r1] = route;
   const active = r0 === 'danisan' ? 'danisanlar' : r0;
-  const overdue = overdueSessions(db).length;
+  // Rozet: durumu işaretlenmemiş seanslar + planlama gününde planlanacak danışanlar
+  const overdue = overdueSessions(db).length + (isPlanDay(db) ? needsPlanning(db).length : 0);
 
   let screen;
   switch (r0) {

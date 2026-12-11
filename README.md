@@ -12,6 +12,7 @@ Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden *
 - **Seans tipi ve yaş grubu:** Yüz yüze / Online ve Çocuk / Ergen / Yetişkin
 - **Akıllı öneri:** yeni seansta danışanın son seansındaki tip, yaş grubu, süre, ücret ve saat otomatik önerilir
 - **Sıradaki seans:** seans "Yapıldı" olarak işaretlenince, planlı seansı olmayan danışan için 1/2/4 hafta sonrasını öneren pencere açılır; tek seans ya da tekrarlayan seri olarak oluşturulur
+- **Haftalık planlama:** seçilen gün ve saatte (varsayılan Salı 09:00) iPhone Takvimi'nden tekrarlayan hatırlatma; o gün Özet ekranında sıradaki seansı planlanmamış danışanlar Ara / WhatsApp / Planla / Bu hafta değil düğmeleriyle en üstte listelenir. Planlanan seans tek dokunuşla takvime de eklenir
 - **Geçmişten kalan borç:** uygulama öncesinden devreden borç danışan kartına girilir; ödemeler önce bu borcu kapatır
 - **Seans notları**
 - **Ödeme takibi:** ödemeler en eski borçlu seanstan başlayarak otomatik dağıtılır. Seans başına ödendi / kısmi / ödenmedi durumu, danışan bazında borç ya da avans, aylık tahsilat ve hak ediş özeti

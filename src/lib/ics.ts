@@ -1,4 +1,4 @@
-import type { DB, Session } from '../types';
+import type { DB, Series, Session } from '../types';
 import { parseLocal } from './dates';
 import { initials } from './util';
 
@@ -39,4 +39,56 @@ export function buildICS(db: DB, sessions: Session[]): string {
   }
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+/** Yerel (saat dilimsiz) zaman: tekrarlayan etkinlikler telefonun saatine göre çalışsın */
+const floating = (dateKey: string, hm: string) => `${dateKey.replace(/-/g, '')}T${hm.replace(':', '')}00`;
+
+function wrap(events: string[][]): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Asistan//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...events.flat(), 'END:VCALENDAR'];
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+/** Her hafta tekrarlayan "Haftalık seans planlaması" hatırlatıcısı */
+export function buildWeeklyPlanICS(day: number, hm: string, firstDate: string, appUrl: string): string {
+  return wrap([
+    [
+      'BEGIN:VEVENT',
+      'UID:haftalik-planlama@asistan',
+      `DTSTAMP:${utc(new Date())}`,
+      `DTSTART:${floating(firstDate, hm)}`,
+      'DURATION:PT30M',
+      `RRULE:FREQ=WEEKLY;BYDAY=${BYDAY[day]}`,
+      `SUMMARY:${esc('📞 Haftalık seans planlaması')}`,
+      `DESCRIPTION:${esc(`Asistan'ı açın: Özet → "Planlanacak danışanlar". Sıradaki seansı belli olmayan danışanları arayıp seanslarını planlayın.\n${appUrl}`)}`,
+      `URL:${appUrl}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${esc('Haftalık seans planlaması')}`,
+      'TRIGGER:PT0M',
+      'END:VALARM',
+      'END:VEVENT',
+    ],
+  ]);
+}
+
+/** Tekrarlayan seriyi tek bir tekrarlayan takvim etkinliği olarak verir */
+export function buildSeriesICS(db: DB, series: Series): string {
+  const c = db.clients[series.clientId];
+  const who = c ? (db.settings.calendarNames === 'full' ? c.name : initials(c.name)) : 'Danışan';
+  const rrule = `RRULE:FREQ=WEEKLY;INTERVAL=${series.intervalWeeks}${series.endDate ? `;UNTIL=${series.endDate.replace(/-/g, '')}T235959` : ''}`;
+  const ev = [
+    'BEGIN:VEVENT',
+    `UID:seri-${series.id}@danisman-asistan`,
+    `DTSTAMP:${utc(new Date())}`,
+    `DTSTART:${floating(series.startDate, series.time)}`,
+    `DURATION:PT${series.duration}M`,
+    rrule,
+    `SUMMARY:${esc(`Seans – ${who}${series.mode === 'online' ? ' (online)' : ''}`)}`,
+  ];
+  if (db.settings.reminderMinutes > 0)
+    ev.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Seans hatırlatması', `TRIGGER:-PT${db.settings.reminderMinutes}M`, 'END:VALARM');
+  ev.push('END:VEVENT');
+  return wrap([ev]);
 }

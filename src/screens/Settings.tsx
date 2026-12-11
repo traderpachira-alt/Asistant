@@ -4,9 +4,10 @@ import { useUpdater } from '../update';
 import { Field, Header, Icon } from '../ui';
 import { InstallGuide } from './Install';
 import { SyncBadge } from './Home';
-import { buildICS } from '../lib/ics';
+import { buildICS, buildWeeklyPlanICS } from '../lib/ics';
+import { DAY_NAMES, planDay, planTime } from '../lib/planning';
 import { decryptJSON, type Envelope } from '../lib/crypto';
-import { addDays, toDateKey, todayKey } from '../lib/dates';
+import { addDays, parseLocal, toDateKey, todayKey } from '../lib/dates';
 import { isIOS, isStandalone, money, parseMoney, shareOrDownload } from '../lib/util';
 import type { DB } from '../types';
 
@@ -60,6 +61,8 @@ export function Settings() {
       <Header title="Ayarlar" />
 
       <SyncSection />
+
+      <PlanReminderSection />
 
       <section className="card">
         <h3>Seans varsayılanları</h3>
@@ -137,6 +140,54 @@ export function Settings() {
         </button>
       </section>
     </div>
+  );
+}
+
+function PlanReminderSection() {
+  const st = useStore();
+  const { db } = st;
+  const day = planDay(db);
+  const hm = planTime(db);
+
+  const addToCalendar = () => {
+    // İlk tarih: bugün (saat geçmediyse) ya da seçilen günün bir sonraki tekrarı
+    const now = new Date();
+    let d = parseLocal(todayKey());
+    const nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (d.getDay() === day && hm <= nowHM) d = addDays(d, 1);
+    while (d.getDay() !== day) d = addDays(d, 1);
+    const appUrl = location.origin + import.meta.env.BASE_URL;
+    shareOrDownload('haftalik-planlama.ics', buildWeeklyPlanICS(day, hm, toDateKey(d), appUrl), 'text/calendar');
+  };
+
+  return (
+    <section className="card">
+      <h3>
+        <Icon name="phone" size={20} /> Haftalık planlama hatırlatıcısı
+      </h3>
+      <p className="muted small">
+        Seçtiğiniz gün ve saatte iPhone Takvimi size hatırlatır. O gün Özet ekranında, sıradaki seansı planlanmamış danışanlar arama ve “Planla” düğmeleriyle en
+        üstte listelenir.
+      </p>
+      <div className="row2">
+        <Field label="Gün">
+          <select value={day} onChange={(e) => st.saveSettings({ planDay: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <option key={d} value={d}>
+                {DAY_NAMES[d]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Saat">
+          <input type="time" value={hm} step={300} onChange={(e) => e.target.value && st.saveSettings({ planTime: e.target.value })} />
+        </Field>
+      </div>
+      <button className="btn primary full" onClick={addToCalendar}>
+        <Icon name="calendar" size={18} /> Her {DAY_NAMES[day].toLocaleLowerCase('tr')} {hm} için takvime ekle
+      </button>
+      <p className="muted small">Günü ya da saati değiştirirseniz düğmeye tekrar basın; takvimdeki eski etkinliği silebilirsiniz.</p>
+    </section>
   );
 }
 

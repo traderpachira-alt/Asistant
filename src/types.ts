@@ -15,6 +15,8 @@ export interface Client extends Base {
   /** Uygulamayı kullanmaya başlamadan önceden kalan borç (₺) */
   pastDebt?: number;
   pastDebtNote?: string;
+  /** "Bu hafta değil": bu tarihe kadar planlama listesinde gösterme (YYYY-MM-DD, hariç) */
+  planSnoozeUntil?: string;
   notes?: string;
   archived?: boolean;
   createdAt: number;
@@ -78,6 +80,10 @@ export interface Settings {
   reminderMinutes: number;
   /** Takvime aktarırken danışan adı nasıl yazılsın */
   calendarNames: 'initials' | 'full';
+  /** Haftalık planlama günü (0=Pazar … 2=Salı … 6=Cumartesi) */
+  planDay?: number;
+  /** Haftalık planlama saati HH:mm */
+  planTime?: string;
   updatedAt: number;
 }
 
@@ -107,6 +113,8 @@ export interface LocalConfig {
     prevTokens?: string[];
   };
   installHintDismissed?: boolean;
+  /** Seans planlarken iPhone Takvimi'ne de ekle (son seçim hatırlanır) */
+  addToCalendar?: boolean;
 }
 
 export const emptyDB = (): DB => ({
