@@ -1268,6 +1268,10 @@ code {
   gap: 8px;
 }
 
+.next-options.four {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .next-options button {
   display: flex;
   flex-direction: column;
@@ -1364,4 +1368,24 @@ code {
 .done-banner.plan {
   background: var(--primary-soft);
   color: var(--primary);
+}
+
+/* ---------- Erteleme ---------- */
+.snooze-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.snooze-row .qbtn {
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.2;
+  padding: 6px 12px;
+}
+
+.snooze-row > span {
+  flex-basis: 100%;
 }

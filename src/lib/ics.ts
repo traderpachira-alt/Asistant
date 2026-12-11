@@ -77,7 +77,17 @@ export function buildWeeklyPlanICS(day: number, hm: string, firstDate: string, a
 export function buildSeriesICS(db: DB, series: Series): string {
   const c = db.clients[series.clientId];
   const who = c ? (db.settings.calendarNames === 'full' ? c.name : initials(c.name)) : 'Danışan';
-  const rrule = `RRULE:FREQ=WEEKLY;INTERVAL=${series.intervalWeeks}${series.endDate ? `;UNTIL=${series.endDate.replace(/-/g, '')}T235959` : ''}`;
+  const until = series.endDate ? `;UNTIL=${series.endDate.replace(/-/g, '')}T235959` : '';
+  let freq = `FREQ=WEEKLY;INTERVAL=${series.intervalWeeks}`;
+  if (series.freq === 'monthly') {
+    const dom = parseLocal(series.startDate).getDate();
+    // 29–31: o ay yoksa ayın son günü (28..gün arasından mevcut olan en büyüğü)
+    freq =
+      dom <= 28
+        ? `FREQ=MONTHLY;BYMONTHDAY=${dom}`
+        : `FREQ=MONTHLY;BYMONTHDAY=${Array.from({ length: dom - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1`;
+  }
+  const rrule = `RRULE:${freq}${until}`;
   const ev = [
     'BEGIN:VEVENT',
     `UID:seri-${series.id}@danisman-asistan`,

@@ -15,7 +15,7 @@ export interface Client extends Base {
   /** Uygulamayı kullanmaya başlamadan önceden kalan borç (₺) */
   pastDebt?: number;
   pastDebtNote?: string;
-  /** "Bu hafta değil": bu tarihe kadar planlama listesinde gösterme (YYYY-MM-DD, hariç) */
+  /** Ertele: bu tarihe kadar planlama listesinde gösterme (YYYY-MM-DD, hariç) */
   planSnoozeUntil?: string;
   notes?: string;
   archived?: boolean;
@@ -55,7 +55,10 @@ export interface Series extends Base {
   time: string;
   duration: number;
   fee: number;
+  /** Haftalık serilerde aralık. Aylık serilerde 4 tutulur (eski sürümler için yaklaşık değer). */
   intervalWeeks: number;
+  /** 'monthly': her ay, başlangıç tarihinin ayın kaçıncı günüyse o gün (29–31 kısa aylarda ayın son günü) */
+  freq?: 'monthly';
   /** YYYY-MM-DD (dahil). Yoksa süresiz. */
   endDate?: string;
   mode?: SessionMode;

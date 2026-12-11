@@ -1,5 +1,5 @@
 import type { AgeGroup, DB, ID, Session, SessionMode } from '../types';
-import { addDays, parseLocal, toDateKey, toLocalISO } from './dates';
+import { addDays, addMonthsClamped, parseLocal, toDateKey, toLocalISO } from './dates';
 
 /** En son girilen kayıt: önce elle düzenlenen (updatedAt), eşitse tarihi en yeni olan */
 function latest(list: Session[]): Session | undefined {
@@ -67,4 +67,13 @@ export function nextDate(fromStart: string, weeks: number, now = new Date()): st
   let d = addDays(parseLocal(fromStart.slice(0, 10)), weeks * 7);
   for (let i = 0; i < 60 && toDateKey(d) <= today; i++) d = addDays(d, weeks * 7);
   return toDateKey(d);
+}
+
+/** Tamamlanan seanstan 1 ay sonrası (ayın aynı günü); bugünden önceye düşerse sonraki aylara kaydırılır */
+export function nextMonthDate(fromStart: string, now = new Date()): string {
+  const today = toDateKey(now);
+  const from = parseLocal(fromStart.slice(0, 10));
+  let k = toDateKey(addMonthsClamped(from, 1));
+  for (let n = 2; n < 60 && k <= today; n++) k = toDateKey(addMonthsClamped(from, n));
+  return k;
 }

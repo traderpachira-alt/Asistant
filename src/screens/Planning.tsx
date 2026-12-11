@@ -1,7 +1,9 @@
 import { useStore } from '../store';
 import { useForms } from '../forms';
 import { Icon, go } from '../ui';
-import { DAY_NAMES, isPlanDay, needsPlanning, nextPlanDay, planDay } from '../lib/planning';
+import { useState } from 'react';
+import { DAY_NAMES, isPlanDay, needsPlanning, planDay, snoozeOptions } from '../lib/planning';
+import { formatDayShort, parseLocal } from '../lib/dates';
 import { MODE_LABEL } from '../types';
 import { waPhone } from '../lib/util';
 
@@ -12,6 +14,8 @@ export function PlanSection() {
   const { planNext } = useForms();
   const items = needsPlanning(db);
   const today = isPlanDay(db);
+  const [snoozing, setSnoozing] = useState<string | null>(null);
+  const snooze = snoozeOptions(db);
 
   if (!today && !items.length) return null;
 
@@ -56,12 +60,31 @@ export function PlanSection() {
                   </button>
                   <button
                     className="link small muted-link"
-                    onClick={() => st.saveClient({ ...client, planSnoozeUntil: nextPlanDay(db) })}
-                    title={`Bir sonraki ${DAY_NAMES[planDay(db)]} gününe kadar gizle`}
+                    aria-expanded={snoozing === client.id}
+                    onClick={() => setSnoozing(snoozing === client.id ? null : client.id)}
+                    title={`Listeden bir süre gizle; seçilen ${DAY_NAMES[planDay(db)]} günü geri gelir`}
                   >
-                    Bu hafta değil
+                    Ertele
                   </button>
                 </div>
+                {snoozing === client.id && (
+                  <div className="snooze-row">
+                    <span className="muted small">Tekrar hatırlat:</span>
+                    {snooze.map((o) => (
+                      <button
+                        key={o.label}
+                        className="qbtn"
+                        onClick={() => {
+                          setSnoozing(null);
+                          st.saveClient({ ...client, planSnoozeUntil: o.until });
+                        }}
+                      >
+                        <strong>{o.label}</strong>
+                        <span className="muted small">{formatDayShort(parseLocal(o.until))}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

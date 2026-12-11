@@ -7,12 +7,12 @@ Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden *
 
 - **Danışanlar:** telefon, seans ücreti, özel notlar, arşivleme, tek dokunuşla arama ve WhatsApp
 - **Takvim:** aylık görünüm, gün listesi, çakışma uyarısı
-- **Tekrarlayan seanslar:** haftalık, 2 haftalık ya da 4 haftalık; süresiz veya bir tarihe kadar; tek seansı ya da seriyi silme/bitirme
+- **Tekrarlayan seanslar:** haftalık, 2 haftalık, 4 haftalık ya da **her ay aynı gün** (ör. her ayın 15'i; 29–31 kısa aylarda ayın son günü); süresiz veya bir tarihe kadar; tek seansı ya da seriyi silme/bitirme
 - **Seans durumu:** planlandı / yapıldı / gelmedi / iptal. Gelmeyen ya da iptal edilen seansın ücreti isteğe göre borca yazılır
 - **Seans tipi ve yaş grubu:** Yüz yüze / Online ve Çocuk / Ergen / Yetişkin
 - **Akıllı öneri:** yeni seansta danışanın son seansındaki tip, yaş grubu, süre, ücret ve saat otomatik önerilir
-- **Sıradaki seans:** seans "Yapıldı" olarak işaretlenince, planlı seansı olmayan danışan için 1/2/4 hafta sonrasını öneren pencere açılır; tek seans ya da tekrarlayan seri olarak oluşturulur
-- **Haftalık planlama:** seçilen gün ve saatte (varsayılan Salı 09:00) iPhone Takvimi'nden tekrarlayan hatırlatma; o gün Özet ekranında sıradaki seansı planlanmamış danışanlar Ara / WhatsApp / Planla / Bu hafta değil düğmeleriyle en üstte listelenir. Planlanan seans tek dokunuşla takvime de eklenir
+- **Sıradaki seans:** seans "Yapıldı" olarak işaretlenince, planlı seansı olmayan danışan için 1 hafta / 2 hafta / 1 ay sonrasını öneren pencere açılır (ayda bir gelen danışanda "1 ay sonra" seçili gelir); tek seans ya da tekrarlayan seri olarak oluşturulur
+- **Haftalık planlama:** seçilen gün ve saatte (varsayılan Salı 09:00) iPhone Takvimi'nden tekrarlayan hatırlatma; o gün Özet ekranında sıradaki seansı planlanmamış danışanlar Ara / WhatsApp / Planla / Ertele (1 hafta, 2 hafta, 1 ay) düğmeleriyle en üstte listelenir. Planlanan seans tek dokunuşla takvime de eklenir
 - **Geçmişten kalan borç:** uygulama öncesinden devreden borç danışan kartına girilir; ödemeler önce bu borcu kapatır
 - **Seans notları**
 - **Ödeme takibi:** ödemeler en eski borçlu seanstan başlayarak otomatik dağıtılır. Seans başına ödendi / kısmi / ödenmedi durumu, danışan bazında borç ya da avans, aylık tahsilat ve hak ediş özeti

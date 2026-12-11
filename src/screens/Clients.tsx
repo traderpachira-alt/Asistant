@@ -4,6 +4,7 @@ import { useForms } from '../forms';
 import { Chip, Empty, Header, Icon, go } from '../ui';
 import { Fab, SessionRow } from './common';
 import { clientLedger, lastAndNextSession } from '../lib/ledger';
+import { seriesLabel } from '../lib/recurrence';
 import { formatDate, parseLocal, relativeDay, todayKey } from '../lib/dates';
 import { money, sortBy, waPhone } from '../lib/util';
 
@@ -169,7 +170,8 @@ export function ClientDetail({ id }: { id: string }) {
             <div key={s.id} className="series-row">
               <Icon name="repeat" size={18} />
               <span className="grow">
-                {s.intervalWeeks === 1 ? 'Her hafta' : `${s.intervalWeeks} haftada bir`} {weekdayName(s.startDate)} {s.time}
+                {seriesLabel(s)}
+                {s.freq === 'monthly' ? '' : ` ${weekdayName(s.startDate)}`} {s.time}
                 <br />
                 <span className="muted small">{s.endDate ? `${formatDate(parseLocal(s.endDate))} tarihine kadar` : 'Süresiz'}</span>
               </span>
@@ -184,6 +186,15 @@ export function ClientDetail({ id }: { id: string }) {
             </div>
           ))}
         </div>
+      )}
+
+      {c.planSnoozeUntil && c.planSnoozeUntil > today && (
+        <p className="muted small snoozed">
+          Planlama hatırlatması {formatDate(parseLocal(c.planSnoozeUntil))} tarihine ertelendi.{' '}
+          <button className="link small" onClick={() => st.saveClient({ ...c, planSnoozeUntil: undefined })}>
+            Ertelemeyi kaldır
+          </button>
+        </p>
       )}
 
       <button className="btn ghost full" onClick={() => openSession({ clientId: id })}>

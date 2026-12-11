@@ -1,5 +1,5 @@
 import type { DB, Series, Session } from '../types';
-import { addDays, parseLocal, toDateKey } from './dates';
+import { addDays, addMonthsClamped, dayOfMonthLoc, parseLocal, toDateKey } from './dates';
 
 /** Süresiz serilerde kaç gün ilerisi için seans oluşturulur */
 export const HORIZON_DAYS = 84;
@@ -14,15 +14,21 @@ export const occurrenceId = (seriesId: string, dateKey: string) => `${seriesId}_
 export function occurrenceDates(series: Series, until: string): string[] {
   const out: string[] = [];
   const end = series.endDate && series.endDate < until ? series.endDate : until;
-  let d = parseLocal(series.startDate);
+  const first = parseLocal(series.startDate);
   const step = Math.max(1, series.intervalWeeks) * 7;
   for (let i = 0; i < 1000; i++) {
-    const k = toDateKey(d);
+    // Aylık seride her oluşum başlangıçtan hesaplanır: 31 Ocak → 28 Şubat → 31 Mart
+    const k = toDateKey(series.freq === 'monthly' ? addMonthsClamped(first, i) : addDays(first, i * step));
     if (k > end) break;
     out.push(k);
-    d = addDays(d, step);
   }
   return out;
+}
+
+/** "Her hafta", "2 haftada bir", "Her ayın 15'inde" */
+export function seriesLabel(s: Pick<Series, 'freq' | 'intervalWeeks' | 'startDate'>): string {
+  if (s.freq === 'monthly') return `Her ayın ${dayOfMonthLoc(parseLocal(s.startDate).getDate())}`;
+  return s.intervalWeeks === 1 ? 'Her hafta' : `${s.intervalWeeks} haftada bir`;
 }
 
 /** Eksik seri oluşumlarını üretir. Değişiklik olduysa yeni sessions nesnesi döner. */

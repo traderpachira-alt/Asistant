@@ -3,10 +3,12 @@ import { useStore } from './store';
 import { AGE_LABEL, MODE_LABEL, type AgeGroup, type ID, type PaymentMethod, type SessionMode, type SessionStatus } from './types';
 import { Field, Icon, Sheet, STATUS_LABEL } from './ui';
 import { activeClients, clientLedger, conflicts } from './lib/ledger';
-import { addDays, formatDayLong, formatDayShort, parseLocal, toDateKey, todayKey } from './lib/dates';
+import { addDays, dayOfMonthLoc, formatDayLong, formatDayShort, parseLocal, toDateKey, todayKey } from './lib/dates';
 import { money, parseMoney, shareOrDownload, waPhone } from './lib/util';
 import { buildICS, buildSeriesICS } from './lib/ics';
-import { nextDate, suggestForClient, suggestForMode, upcomingSession, usualIntervalWeeks, type Suggestion } from './lib/suggest';
+import { seriesLabel } from './lib/recurrence';
+import { DAY_NAMES } from './lib/planning';
+import { nextDate, nextMonthDate, suggestForClient, suggestForMode, upcomingSession, usualIntervalWeeks, type Suggestion } from './lib/suggest';
 
 type Open =
   | { kind: 'session'; id?: ID; date?: string; time?: string; clientId?: ID }
@@ -94,7 +96,7 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
   const [mode, setMode] = useState<SessionMode>(existing?.mode ?? initial.mode ?? 'yuzyuze');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [repeat, setRepeat] = useState(false);
-  const [interval, setInterval] = useState('1');
+  const [interval, setInterval] = useState<'1' | '2' | '4' | 'M'>('1');
   const [endMode, setEndMode] = useState<'none' | 'date'>('none');
   const [endDate, setEndDate] = useState(toDateKey(addDays(new Date(), 90)));
   // Kullanıcının elle değiştirdiği alanlara öneri yazılmaz
@@ -153,7 +155,7 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
         time: hm,
         duration: dur,
         fee: parseMoney(fee),
-        intervalWeeks: parseInt(interval),
+        ...(interval === 'M' ? { intervalWeeks: 4, freq: 'monthly' as const } : { intervalWeeks: parseInt(interval) }),
         endDate: endMode === 'date' ? endDate : undefined,
         mode,
         ageGroup,
@@ -321,8 +323,15 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
       {repeat && !existing ? (
         <div className="box">
           <Field label="Sıklık" group>
-            <Segmented value={interval} onChange={setInterval} options={[['1', 'Her hafta'], ['2', '2 haftada bir'], ['4', '4 haftada bir']]} />
+            <Segmented value={interval} onChange={setInterval} options={[['1', 'Her hafta'], ['2', '2 haftada'], ['4', '4 haftada'], ['M', 'Her ay']]} />
           </Field>
+          {day && (
+            <p className="muted small">
+              <Icon name="repeat" size={14} /> {seriesLabel({ freq: interval === 'M' ? 'monthly' : undefined, intervalWeeks: interval === 'M' ? 4 : parseInt(interval), startDate: day })}
+              {interval === 'M' ? '' : `, ${DAY_NAMES[parseLocal(day).getDay()]}`} saat {hm}
+              {interval === 'M' && parseLocal(day).getDate() > 28 ? ' (bu gün olmayan aylarda ayın son günü)' : ''}
+            </p>
+          )}
           <Field label="Bitiş" group>
             <Segmented value={endMode} onChange={setEndMode} options={[['none', 'Süresiz'], ['date', 'Tarihe kadar']]} />
           </Field>
@@ -360,7 +369,7 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
 
       {series && (
         <p className="muted small">
-          <Icon name="repeat" size={14} /> Tekrarlayan seri: {series.intervalWeeks === 1 ? 'her hafta' : `${series.intervalWeeks} haftada bir`}
+          <Icon name="repeat" size={14} /> Tekrarlayan seri: {seriesLabel(series).toLocaleLowerCase('tr')}
           {series.endDate ? `, ${series.endDate} tarihine kadar` : ', süresiz'}. Buradaki değişiklik sadece bu seansı etkiler.
         </p>
       )}
@@ -578,6 +587,8 @@ function NextSessionGate({ sessionId, onClose, openSession }: { sessionId: ID; o
   return <NextSessionForm sessionId={sessionId} variant="done" onClose={onClose} openSession={openSession} />;
 }
 
+type NextFreq = '1' | '2' | 'M';
+
 function NextSessionForm({
   sessionId,
   variant,
@@ -593,19 +604,28 @@ function NextSessionForm({
   const { db } = st;
   const done = db.sessions[sessionId]!;
   const client = db.clients[done.clientId]!;
-  const [weeks, setWeeks] = useState(() => usualIntervalWeeks(db, done.clientId));
-  // Zamanında ise son seanstan 1/2/4 hafta sonrası; seans çoktan geçmişse son seansın gününe denk gelen en yakın tarih ve sonraki haftalar
+  // Danışanın alışkın olduğu aralık: haftalık, 2 haftalık ya da aylık (son seansların aralığından)
+  const usual = usualIntervalWeeks(db, done.clientId);
+  const weeklyFreq: NextFreq = usual === 2 ? '2' : '1';
+  const [freq, setFreq] = useState<NextFreq>(usual >= 4 ? 'M' : weeklyFreq);
+  // Zamanında ise son seanstan 1/2 hafta ya da 1 ay sonrası; seans çoktan geçmişse son seansın gününe denk gelen en yakın tarih ve sonraki haftalar
   const doneDay = parseLocal(done.start.slice(0, 10));
   const onTime = nextDate(done.start, 1) === toDateKey(addDays(doneDay, 7));
   const nearest = nextDate(done.start, 1);
-  const options: { label: string; date: string; weeks?: number }[] = onTime
-    ? [1, 2, 4].map((w) => ({ label: `${w} hafta sonra`, date: nextDate(done.start, w), weeks: w }))
+  const month = nextMonthDate(done.start);
+  const options: { label: string; date: string; freq?: NextFreq }[] = onTime
+    ? [
+        { label: '1 hafta sonra', date: nextDate(done.start, 1), freq: '1' },
+        { label: '2 hafta sonra', date: nextDate(done.start, 2), freq: '2' },
+        { label: '1 ay sonra', date: month, freq: 'M' },
+      ]
     : [
         { label: 'En yakın', date: nearest },
         { label: '+1 hafta', date: toDateKey(addDays(parseLocal(nearest), 7)) },
         { label: '+2 hafta', date: toDateKey(addDays(parseLocal(nearest), 14)) },
+        { label: '1 ay sonra', date: month, freq: 'M' },
       ];
-  const [day, setDay] = useState(() => (onTime ? nextDate(done.start, weeks) : nearest));
+  const [day, setDay] = useState(() => (usual >= 4 ? month : onTime ? nextDate(done.start, usual) : nearest));
   const [hm, setHm] = useState(done.start.slice(11, 16));
   const [repeat, setRepeat] = useState(false);
   const [toCal, setToCal] = useState(st.local.addToCalendar ?? true);
@@ -615,7 +635,7 @@ function NextSessionForm({
   const clash = conflicts(db, start, done.duration).filter((x) => x.status !== 'cancelled');
 
   const pick = (o: (typeof options)[number]) => {
-    if (o.weeks) setWeeks(o.weeks);
+    setFreq(o.freq ?? (freq === 'M' ? weeklyFreq : freq));
     setDay(o.date);
   };
 
@@ -623,10 +643,11 @@ function NextSessionForm({
     if (!day || !hm) return alert('Tarih ve saat seçin.');
     const base = { clientId: done.clientId, duration: done.duration, fee, mode: done.mode, ageGroup: done.ageGroup };
     if (toCal !== (st.local.addToCalendar ?? true)) st.updateLocal({ addToCalendar: toCal });
-    // Planlanınca "bu hafta değil" ertelemesi kalksın
+    // Planlanınca planlama ertelemesi kalksın
     if (client.planSnoozeUntil) st.saveClient({ ...client, planSnoozeUntil: undefined });
     if (repeat) {
-      const series = st.createSeries({ ...base, startDate: day, time: hm, intervalWeeks: weeks });
+      const every = freq === 'M' ? { intervalWeeks: 4, freq: 'monthly' as const } : { intervalWeeks: parseInt(freq) };
+      const series = st.createSeries({ ...base, startDate: day, time: hm, ...every });
       if (toCal) shareOrDownload(`seans-serisi-${day}.ics`, buildSeriesICS(db, series), 'text/calendar');
     } else {
       const created = st.saveSession({ ...base, start, status: 'planned' });
@@ -664,7 +685,7 @@ function NextSessionForm({
           )}
         </span>
       </div>
-      <div className="next-options">
+      <div className={`next-options ${options.length === 4 ? 'four' : ''}`}>
         {options.map((o) => (
           <button key={o.label} type="button" className={day === o.date ? 'on' : ''} onClick={() => pick(o)}>
             <strong>{o.label}</strong>
@@ -694,7 +715,8 @@ function NextSessionForm({
       <label className="check">
         <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
         <span>
-          <Icon name="repeat" size={18} /> Bundan sonra {weeks === 1 ? 'her hafta' : `${weeks} haftada bir`} bu saatte tekrarla
+          <Icon name="repeat" size={18} /> Bundan sonra{' '}
+          {freq === 'M' && day ? `her ayın ${dayOfMonthLoc(parseLocal(day).getDate())}` : freq === '1' ? 'her hafta' : '2 haftada bir'} bu saatte tekrarla
         </span>
       </label>
       <label className="check">

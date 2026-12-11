@@ -16,6 +16,18 @@ export function nextPlanDay(db: DB, now = new Date()): string {
   return toDateKey(d);
 }
 
+/** Erteleme seçenekleri: danışan bu tarihteki planlama gününde listeye geri döner */
+export function snoozeOptions(db: DB, now = new Date()): { label: string; until: string }[] {
+  const next = nextPlanDay(db, now);
+  // "1 ay": bugünden en az 4 hafta sonraki ilk planlama günü
+  const month = nextPlanDay(db, addDays(parseLocal(toDateKey(now)), 27));
+  return [
+    { label: '1 hafta', until: next },
+    { label: '2 hafta', until: toDateKey(addDays(parseLocal(next), 7)) },
+    { label: '1 ay', until: month },
+  ];
+}
+
 export interface PlanItem {
   client: Client;
   /** Son (iptal edilmemiş) geçmiş seans */
@@ -25,7 +37,7 @@ export interface PlanItem {
 
 /**
  * Sıradaki seansı planlanmamış danışanlar: arşivde değil, geçmişte en az bir seansı var,
- * ileride planlı seansı yok ve "bu hafta değil" ile ertelenmemiş. En uzun süredir bekleyen başta.
+ * ileride planlı seansı yok ve ertelenmemiş. En uzun süredir bekleyen başta.
  */
 export function needsPlanning(db: DB, now = new Date()): PlanItem[] {
   const nowISO = toLocalISO(now);

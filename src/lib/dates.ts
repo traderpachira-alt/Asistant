@@ -23,6 +23,24 @@ export const addDays = (d: Date, n: number) => {
   return r;
 };
 
+/**
+ * n ay sonrasının aynı günü. Ayın o günü yoksa (ör. 31 Şubat) ayın son günü.
+ * dayOfMonth verilirse başlangıcın günü yerine o gün hedeflenir.
+ */
+export function addMonthsClamped(d: Date, n: number, dayOfMonth = d.getDate()): Date {
+  const y = d.getFullYear();
+  const m = d.getMonth() + n;
+  const last = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(dayOfMonth, last), d.getHours(), d.getMinutes());
+}
+
+/** "15'inde", "6'sında" gibi: ayın günü + Türkçe ek */
+export function dayOfMonthLoc(n: number): string {
+  const tens: Record<number, string> = { 10: 'unda', 20: 'sinde', 30: 'unda' };
+  const ones = ['', 'inde', 'sinde', 'ünde', 'ünde', 'inde', 'sında', 'sinde', 'inde', 'unda'];
+  return `${n}'${n % 10 === 0 ? tens[n] : ones[n % 10]}`;
+}
+
 export const addMinutes = (d: Date, n: number) => new Date(d.getTime() + n * 60000);
 
 export const todayKey = () => toDateKey(new Date());
