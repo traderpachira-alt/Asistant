@@ -109,13 +109,21 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   );
 }
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
-  return (
-    <label className="field">
+/** group: içinde düğme grubu varsa <label> yerine <div role="group"> kullan (başlığa dokunmak seçim yapmasın) */
+export function Field({ label, children, hint, group }: { label: string; children: ReactNode; hint?: ReactNode; group?: boolean }) {
+  const body = (
+    <>
       <span className="field-label">{label}</span>
       {children}
       {hint && <span className="field-hint">{hint}</span>}
-    </label>
+    </>
+  );
+  return group ? (
+    <div className="field" role="group" aria-label={label}>
+      {body}
+    </div>
+  ) : (
+    <label className="field">{body}</label>
   );
 }
 

@@ -116,11 +116,6 @@ export function ClientDetail({ id }: { id: string }) {
             <Icon name="message" size={18} /> WhatsApp
           </a>
         )}
-        {c.email && (
-          <a className="btn ghost" href={`mailto:${c.email}`}>
-            E-posta
-          </a>
-        )}
       </div>
 
       <div className={`card balance ${l.balance > 0.001 ? 'owes' : ''}`}>

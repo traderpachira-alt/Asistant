@@ -13,8 +13,12 @@ export async function loadDB(): Promise<DB> {
 export const saveDB = (db: DB) => set(DB_KEY, db);
 
 export async function loadLocal(): Promise<LocalConfig> {
-  const l = await get<LocalConfig>(LOCAL_KEY);
-  return { lockAfterMin: 5, ...l, deviceId: l?.deviceId ?? uid() };
+  const l = await get<LocalConfig & { pin?: unknown; lockAfterMin?: unknown }>(LOCAL_KEY);
+  // PIN kilidi kaldırıldı: eski sürümden kalan ayarları temizle
+  const { pin: _pin, lockAfterMin: _lock, ...rest } = l ?? {};
+  void _pin;
+  void _lock;
+  return { ...rest, deviceId: l?.deviceId ?? uid() };
 }
 
 export const saveLocal = (l: LocalConfig) => set(LOCAL_KEY, l);

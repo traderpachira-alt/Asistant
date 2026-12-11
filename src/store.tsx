@@ -4,7 +4,7 @@ import { emptyDB } from './types';
 import { loadDB, loadLocal, requestPersistence, saveDB, saveLocal, wipeAll } from './lib/storage';
 import { materializeSeries } from './lib/recurrence';
 import { mergeDB, normalize, sameDB } from './lib/merge';
-import { decryptJSON, encryptJSON, hashPin } from './lib/crypto';
+import { decryptJSON, encryptJSON, tokenSecret, type Envelope } from './lib/crypto';
 import { createGist, findGist, GistError, readGist, writeGist } from './lib/gist';
 import { uid } from './lib/util';
 import { addDays, parseLocal, toDateKey, todayKey } from './lib/dates';
@@ -14,7 +14,6 @@ export type SyncState = 'off' | 'idle' | 'syncing' | 'ok' | 'error';
 interface Store {
   db: DB;
   local: LocalConfig;
-  locked: boolean;
   syncState: SyncState;
   // veri işlemleri
   saveClient(c: Partial<Client> & { name: string }): Client;
@@ -29,13 +28,9 @@ interface Store {
   importDB(db: DB, mode: 'merge' | 'replace'): void;
   // cihaz ayarları
   updateLocal(patch: Partial<LocalConfig>): void;
-  setPin(pin: string | null): Promise<void>;
-  unlock(pin: string): Promise<boolean>;
-  lock(): void;
   // senkron
   syncNow(): Promise<void>;
-  connectSync(token: string, passphrase: string): Promise<void>;
-  changePassphrase(newPass: string): Promise<void>;
+  connectSync(token: string): Promise<void>;
   disconnectSync(): void;
   wipeDevice(): Promise<void>;
 }
@@ -60,10 +55,24 @@ const omit = <T,>(rec: Record<ID, T>, ids: ID[]) => {
   return out;
 };
 
+async function openRemote(env: Envelope, secrets: (string | undefined)[]): Promise<{ remote: DB; primaryOk: boolean }> {
+  for (let i = 0; i < secrets.length; i++) {
+    const sec = secrets[i];
+    if (!sec) continue;
+    try {
+      return { remote: normalize(await decryptJSON<DB>(env, sec)), primaryOk: i === 0 };
+    } catch {
+      /* sıradaki anahtarı dene */
+    }
+  }
+  throw new Error(
+    'Gist’teki veri başka bir bağlantı koduyla kaydedilmiş. İlk kurduğunuz cihazda Ayarlar → “Bağlantı kodunu kopyala” ile aldığınız kodu girin.',
+  );
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<DB | null>(null);
   const [local, setLocal] = useState<LocalConfig | null>(null);
-  const [locked, setLocked] = useState(true);
   const [syncState, setSyncState] = useState<SyncState>('off');
 
   const dbRef = useRef<DB>(emptyDB());
@@ -71,7 +80,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const syncing = useRef(false);
   const pending = useRef(false);
   const syncTimer = useRef<number | undefined>(undefined);
-  const hiddenAt = useRef<number | null>(null);
 
   // ---- yükleme ----
   useEffect(() => {
@@ -85,7 +93,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await saveLocal(l);
       setDb(d);
       setLocal(l);
-      setLocked(!!l.pin);
       setSyncState(l.sync ? 'idle' : 'off');
       requestPersistence();
     })();
@@ -130,11 +137,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (gistId) remoteEnv = await readGist(cfg.token, gistId);
         }
       }
-      const remote = remoteEnv ? normalize(await decryptJSON<DB>(remoteEnv, cfg.passphrase)) : null;
+      const primary = tokenSecret(cfg.token);
+      let remote: DB | null = null;
+      let primaryOk = false;
+      if (remoteEnv) {
+        ({ remote, primaryOk } = await openRemote(remoteEnv, [primary, cfg.passphrase, ...(cfg.prevTokens ?? []).map(tokenSecret)]));
+      }
       const snapshot = dbRef.current;
       const merged = remote ? mergeDB(snapshot, remote) : snapshot;
-      if (!remote || !sameDB(merged, remote)) {
-        const env = await encryptJSON(merged, cfg.passphrase, remoteEnv?.salt);
+      // Eski bir anahtarla şifrelenmişse yeni anahtarla yeniden yaz
+      if (!remote || !primaryOk || !sameDB(merged, remote)) {
+        const env = await encryptJSON(merged, primary, primaryOk ? remoteEnv?.salt : undefined);
         if (gistId) await writeGist(cfg.token, gistId, env);
         else gistId = await createGist(cfg.token, env);
       }
@@ -147,7 +160,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Senkron sürerken yerel değişiklik yapıldıysa bir tur daha
       if (!sameDB(dbRef.current, merged)) pending.current = true;
       const cur = localRef.current!;
-      if (cur.sync) commitLocal({ ...cur, sync: { ...cur.sync, gistId: gistId ?? undefined, lastSyncAt: Date.now(), lastError: undefined } });
+      if (cur.sync)
+        commitLocal({
+          ...cur,
+          sync: { token: cur.sync.token, gistId: gistId ?? undefined, lastSyncAt: Date.now() },
+        });
       setSyncState('ok');
     } catch (e) {
       const cur = localRef.current!;
@@ -182,22 +199,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [commitDB, scheduleSync],
   );
 
-  // açılışta / öne gelince senkron ve kilit
+  // açılışta senkron
   useEffect(() => {
-    if (!local || locked) return;
+    if (!local) return;
     syncNow().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locked, !!local]);
+  }, [!!local]);
 
   useEffect(() => {
     const onVis = () => {
-      const l = localRef.current;
-      if (document.visibilityState === 'hidden') {
-        hiddenAt.current = Date.now();
-        return;
-      }
-      if (l?.pin && hiddenAt.current && Date.now() - hiddenAt.current >= l.lockAfterMin * 60000) setLocked(true);
-      hiddenAt.current = null;
+      if (document.visibilityState === 'hidden') return;
       // gün değişmiş olabilir: serileri tamamla
       const gen = materializeSeries(dbRef.current);
       if (gen) commitDB({ ...dbRef.current, sessions: gen });
@@ -218,7 +229,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       db,
       local,
-      locked,
       syncState,
 
       saveClient(c) {
@@ -358,34 +368,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       updateLocal,
 
-      async setPin(pin) {
-        if (!pin) updateLocal({ pin: undefined });
-        else updateLocal({ pin: { ...(await hashPin(pin)), len: pin.length } });
-      },
-
-      async unlock(pin) {
-        const p = localRef.current?.pin;
-        if (!p) {
-          setLocked(false);
-          return true;
-        }
-        const h = await hashPin(pin, p.salt);
-        if (h.hash === p.hash) {
-          setLocked(false);
-          return true;
-        }
-        return false;
-      },
-
-      lock() {
-        if (localRef.current?.pin) setLocked(true);
-      },
-
       syncNow,
 
-      async connectSync(token, passphrase) {
+      async connectSync(token) {
         const prev = localRef.current!.sync;
-        commitLocal({ ...localRef.current!, sync: { token: token.trim(), passphrase } });
+        const t = token.trim();
+        // Token değişiyorsa eski token, eski verinin şifresini çözmek için saklanır
+        const prevTokens = prev && prev.token !== t ? [prev.token, ...(prev.prevTokens ?? [])] : prev?.prevTokens;
+        commitLocal({ ...localRef.current!, sync: { token: t, gistId: prev?.gistId, passphrase: prev?.passphrase, prevTokens } });
         try {
           await syncNow();
         } catch (e) {
@@ -394,15 +384,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setSyncState(prev ? 'error' : 'off');
           throw e;
         }
-      },
-
-      async changePassphrase(newPass) {
-        await syncNow();
-        const cfg = localRef.current!.sync;
-        if (!cfg?.gistId) throw new Error('Önce senkronizasyonu kurun.');
-        const env = await encryptJSON(dbRef.current, newPass);
-        await writeGist(cfg.token, cfg.gistId, env);
-        commitLocal({ ...localRef.current!, sync: { ...cfg, passphrase: newPass } });
       },
 
       disconnectSync() {
@@ -415,7 +396,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         location.reload();
       },
     };
-  }, [db, local, locked, syncState, update, updateLocal, commitLocal, syncNow]);
+  }, [db, local, syncState, update, updateLocal, commitLocal, syncNow]);
 
   if (!store) return <div className="splash">Yükleniyor…</div>;
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

@@ -1,11 +1,12 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from './store';
-import type { ID, PaymentMethod, SessionMode, SessionStatus } from './types';
+import { AGE_LABEL, MODE_LABEL, type AgeGroup, type ID, type PaymentMethod, type SessionMode, type SessionStatus } from './types';
 import { Field, Icon, Sheet, STATUS_LABEL } from './ui';
 import { activeClients, clientLedger, conflicts } from './lib/ledger';
 import { addDays, formatDayLong, parseLocal, toDateKey, todayKey } from './lib/dates';
 import { money, parseMoney, shareOrDownload, waPhone } from './lib/util';
 import { buildICS } from './lib/ics';
+import { suggestForClient, suggestForMode, type Suggestion } from './lib/suggest';
 
 type Open =
   | { kind: 'session'; id?: ID; date?: string; time?: string; clientId?: ID }
@@ -64,22 +65,28 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
   const existing = id ? db.sessions[id] : undefined;
   const clients = activeClients(db);
 
-  const [cid, setCid] = useState<string>(existing?.clientId ?? clientId ?? clients[0]?.id ?? '__new');
+  const firstClient = existing?.clientId ?? clientId ?? clients[0]?.id ?? '__new';
+  // Yeni seansta: danışanın son seansındaki bilgiler önerilir
+  const initial: Suggestion = (!existing && suggestForClient(db, firstClient)) || {};
+  const [cid, setCid] = useState<string>(firstClient);
   const [newName, setNewName] = useState('');
   const [day, setDay] = useState(existing?.start.slice(0, 10) ?? date ?? todayKey());
-  const [hm, setHm] = useState(existing?.start.slice(11, 16) ?? time ?? '10:00');
-  const [duration, setDuration] = useState(String(existing?.duration ?? db.settings.defaultDuration));
-  const initialFee = existing?.fee ?? db.clients[cid]?.fee ?? db.settings.defaultFee;
-  const [fee, setFee] = useState(moneyStr(initialFee));
-  const [feeTouched, setFeeTouched] = useState(!!existing);
+  const [hm, setHm] = useState(existing?.start.slice(11, 16) ?? time ?? initial.time ?? '10:00');
+  const [duration, setDuration] = useState(String(existing?.duration ?? initial.duration ?? db.settings.defaultDuration));
+  const [fee, setFee] = useState(moneyStr(existing?.fee ?? initial.fee ?? db.clients[firstClient]?.fee ?? db.settings.defaultFee));
+  const [ageGroup, setAgeGroup] = useState<AgeGroup | undefined>(existing?.ageGroup ?? initial.ageGroup);
   const [status, setStatus] = useState<SessionStatus>(existing?.status ?? 'planned');
   const [charge, setCharge] = useState(!!existing?.charge);
-  const [mode, setMode] = useState<SessionMode>(existing?.mode ?? 'yuzyuze');
+  const [mode, setMode] = useState<SessionMode>(existing?.mode ?? initial.mode ?? 'yuzyuze');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [repeat, setRepeat] = useState(false);
   const [interval, setInterval] = useState('1');
   const [endMode, setEndMode] = useState<'none' | 'date'>('none');
   const [endDate, setEndDate] = useState(toDateKey(addDays(new Date(), 90)));
+  // Kullanıcının elle değiştirdiği alanlara öneri yazılmaz
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const touch = (k: string) => setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
+  const [hint, setHint] = useState<string | undefined>(!existing && initial.duration ? 'Bilgiler bu danışanın son seansından önerildi.' : undefined);
 
   const start = `${day}T${hm}`;
   const dur = parseInt(duration) || 0;
@@ -87,9 +94,35 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
   const series = existing?.seriesId ? db.series[existing.seriesId] : undefined;
   const client = db.clients[cid];
 
+  const apply = (sg: Suggestion | null, fields: (keyof Suggestion)[]) => {
+    if (!sg) return false;
+    let any = false;
+    for (const f of fields) {
+      const v = sg[f];
+      if (v === undefined || touched[f]) continue;
+      any = true;
+      if (f === 'ageGroup') setAgeGroup(v as AgeGroup);
+      if (f === 'duration') setDuration(String(v));
+      if (f === 'fee') setFee(moneyStr(v as number));
+      if (f === 'mode') setMode(v as SessionMode);
+      if (f === 'time' && !time) setHm(v as string);
+    }
+    return any;
+  };
+
   const pickClient = (v: string) => {
     setCid(v);
-    if (!feeTouched && db.clients[v]) setFee(moneyStr(db.clients[v].fee));
+    if (existing || !db.clients[v]) return setHint(undefined);
+    const sg = suggestForClient(db, v);
+    const any = apply(sg, ['mode', 'ageGroup', 'duration', 'fee', 'time']);
+    setHint(any && sg?.duration ? 'Bilgiler bu danışanın son seansından önerildi.' : undefined);
+  };
+
+  const pickMode = (m: SessionMode) => {
+    setMode(m);
+    touch('mode');
+    if (existing || !db.clients[cid] || m === mode) return;
+    if (apply(suggestForMode(db, m, cid), ['duration', 'fee'])) setHint(`Süre ve ücret, bu danışanın son ${MODE_LABEL[m].toLocaleLowerCase('tr')} seansından önerildi.`);
   };
 
   const save = () => {
@@ -109,9 +142,10 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
         intervalWeeks: parseInt(interval),
         endDate: endMode === 'date' ? endDate : undefined,
         mode,
+        ageGroup,
       });
     } else {
-      st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, notes: notes.trim() || undefined });
+      st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, ageGroup, notes: notes.trim() || undefined });
     }
     onClose();
   };
@@ -205,7 +239,15 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
           <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
         </Field>
         <Field label="Saat">
-          <input type="time" value={hm} step={300} onChange={(e) => setHm(e.target.value)} />
+          <input
+            type="time"
+            value={hm}
+            step={300}
+            onChange={(e) => {
+              setHm(e.target.value);
+              touch('time');
+            }}
+          />
         </Field>
       </div>
       {clash.length > 0 && (
@@ -215,7 +257,15 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
       )}
       <div className="row2">
         <Field label="Süre (dk)">
-          <input type="number" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <input
+            type="number"
+            inputMode="numeric"
+            value={duration}
+            onChange={(e) => {
+              setDuration(e.target.value);
+              touch('duration');
+            }}
+          />
         </Field>
         <Field label="Ücret (₺)">
           <input
@@ -223,14 +273,26 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
             value={fee}
             onChange={(e) => {
               setFee(e.target.value);
-              setFeeTouched(true);
+              touch('fee');
             }}
           />
         </Field>
       </div>
-      <Field label="Şekli">
-        <Segmented value={mode} onChange={setMode} options={[['yuzyuze', 'Yüz yüze'], ['online', 'Online']]} />
+      <Field label="Seans tipi" group>
+        <Segmented value={mode} onChange={pickMode} options={[['yuzyuze', MODE_LABEL.yuzyuze], ['online', MODE_LABEL.online]]} />
       </Field>
+      <Field label="Yaş grubu" group>
+        <Segmented<AgeGroup | ''>
+          value={ageGroup ?? ''}
+          onChange={(v) => {
+            // seçili olana tekrar dokunulursa seçim kalkar
+            setAgeGroup(v === '' || v === ageGroup ? undefined : v);
+            touch('ageGroup');
+          }}
+          options={(['cocuk', 'ergen', 'yetiskin'] as AgeGroup[]).map((a) => [a, AGE_LABEL[a]])}
+        />
+      </Field>
+      {hint && <p className="muted small suggest-hint">✨ {hint}</p>}
 
       {!existing && (
         <label className="check">
@@ -243,10 +305,10 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
 
       {repeat && !existing ? (
         <div className="box">
-          <Field label="Sıklık">
+          <Field label="Sıklık" group>
             <Segmented value={interval} onChange={setInterval} options={[['1', 'Her hafta'], ['2', '2 haftada bir'], ['4', '4 haftada bir']]} />
           </Field>
-          <Field label="Bitiş">
+          <Field label="Bitiş" group>
             <Segmented value={endMode} onChange={setEndMode} options={[['none', 'Süresiz'], ['date', 'Tarihe kadar']]} />
           </Field>
           {endMode === 'date' && (
@@ -258,7 +320,7 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
         </div>
       ) : (
         <>
-          <Field label="Durum">
+          <Field label="Durum" group>
             <Segmented
               value={status}
               onChange={(v) => {
@@ -310,7 +372,6 @@ function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
   const existing = id ? st.db.clients[id] : undefined;
   const [name, setName] = useState(existing?.name ?? '');
   const [phone, setPhone] = useState(existing?.phone ?? '');
-  const [email, setEmail] = useState(existing?.email ?? '');
   const [fee, setFee] = useState(moneyStr(existing?.fee ?? st.db.settings.defaultFee));
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [archived, setArchived] = useState(!!existing?.archived);
@@ -321,7 +382,6 @@ function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
       id,
       name: name.trim(),
       phone: phone.trim() || undefined,
-      email: email.trim() || undefined,
       fee: parseMoney(fee),
       notes: notes.trim() || undefined,
       archived,
@@ -361,9 +421,6 @@ function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
       </Field>
       <Field label="Telefon">
         <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xx xxx xx xx" />
-      </Field>
-      <Field label="E-posta">
-        <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="off" />
       </Field>
       <Field label="Seans ücreti (₺)">
         <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
@@ -469,7 +526,7 @@ function PaymentForm({ id, clientId, onClose }: { id?: ID; clientId?: ID; onClos
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
-      <Field label="Ödeme şekli">
+      <Field label="Ödeme şekli" group>
         <Segmented value={method} onChange={setMethod} options={[['havale', 'Havale/EFT'], ['nakit', 'Nakit'], ['kart', 'Kart'], ['diger', 'Diğer']]} />
       </Field>
       <Field label="Not">

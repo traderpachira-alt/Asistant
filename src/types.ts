@@ -19,6 +19,10 @@ export interface Client extends Base {
 
 export type SessionStatus = 'planned' | 'done' | 'cancelled' | 'noshow';
 export type SessionMode = 'yuzyuze' | 'online';
+export type AgeGroup = 'cocuk' | 'ergen' | 'yetiskin';
+
+export const MODE_LABEL: Record<SessionMode, string> = { yuzyuze: 'Yüz yüze', online: 'Online' };
+export const AGE_LABEL: Record<AgeGroup, string> = { cocuk: 'Çocuk', ergen: 'Ergen', yetiskin: 'Yetişkin' };
 
 export interface Session extends Base {
   clientId: ID;
@@ -30,7 +34,10 @@ export interface Session extends Base {
   status: SessionStatus;
   /** İptal / gelmedi durumunda ücret alınacak mı */
   charge?: boolean;
+  /** Seans tipi: yüz yüze / online */
   mode?: SessionMode;
+  /** Yaş grubu */
+  ageGroup?: AgeGroup;
   notes?: string;
   seriesId?: ID;
 }
@@ -47,6 +54,7 @@ export interface Series extends Base {
   /** YYYY-MM-DD (dahil). Yoksa süresiz. */
   endDate?: string;
   mode?: SessionMode;
+  ageGroup?: AgeGroup;
 }
 
 export type PaymentMethod = 'nakit' | 'havale' | 'kart' | 'diger';
@@ -84,15 +92,16 @@ export interface DB {
 /** Sadece bu cihazda tutulan, senkronlanmayan ayarlar */
 export interface LocalConfig {
   deviceId: string;
-  pin?: { salt: string; hash: string; len?: number };
-  /** Arka planda kaç dakika kalınca kilitlensin */
-  lockAfterMin: number;
   sync?: {
+    /** GitHub token (bağlantı kodu). Şifreleme anahtarı da bundan türetilir. */
     token: string;
-    passphrase: string;
     gistId?: string;
     lastSyncAt?: number;
     lastError?: string;
+    /** Eski sürümden kalan parola: sadece eski veriyi açmak için */
+    passphrase?: string;
+    /** Değiştirilen eski token'lar: sadece eski veriyi açmak için */
+    prevTokens?: string[];
   };
   installHintDismissed?: boolean;
 }

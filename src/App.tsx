@@ -6,7 +6,6 @@ import { Calendar } from './screens/Calendar';
 import { ClientDetail, Clients } from './screens/Clients';
 import { Payments } from './screens/Payments';
 import { Settings } from './screens/Settings';
-import { LockScreen } from './screens/Lock';
 import { overdueSessions } from './lib/ledger';
 
 const TABS = [
@@ -18,9 +17,8 @@ const TABS = [
 ];
 
 export function App() {
-  const { locked, db } = useStore();
+  const { db } = useStore();
   const route = useRoute();
-  if (locked) return <LockScreen />;
 
   const [r0 = '', r1] = route;
   const active = r0 === 'danisan' ? 'danisanlar' : r0;

@@ -1,16 +1,16 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import { StoreProvider } from './store';
 import { App } from './App';
+import { UpdateProvider } from './update';
 import './styles.css';
-
-registerSW({ immediate: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
+    <UpdateProvider>
+      <StoreProvider>
+        <App />
+      </StoreProvider>
+    </UpdateProvider>
   </StrictMode>,
 );

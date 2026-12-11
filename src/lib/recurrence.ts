@@ -44,6 +44,7 @@ export function materializeSeries(db: DB, now = new Date()): Record<string, Sess
         fee: s.fee,
         status: 'planned',
         mode: s.mode,
+        ageGroup: s.ageGroup,
         seriesId: s.id,
       };
       changed = true;

@@ -72,10 +72,5 @@ export async function decryptJSON<T>(env: Envelope, passphrase: string): Promise
   }
 }
 
-/** PIN için hash (yerel kilit) */
-export async function hashPin(pin: string, salt?: string): Promise<{ salt: string; hash: string }> {
-  const s = salt ?? b64(crypto.getRandomValues(new Uint8Array(16)));
-  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: unb64(s), iterations: 150_000, hash: 'SHA-256' }, base, 256);
-  return { salt: s, hash: b64(bits) };
-}
+/** Şifreleme anahtarı, ayrı bir parola istemeden GitHub token'ından türetilir */
+export const tokenSecret = (token: string) => `asistan-gist-key:${token.trim()}`;

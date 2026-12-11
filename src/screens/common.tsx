@@ -5,7 +5,7 @@ import { Chip, Icon, PAY_LABEL, STATUS_LABEL } from '../ui';
 import { clientLedger, type PayState } from '../lib/ledger';
 import { parseLocal, relativeDay } from '../lib/dates';
 import { money } from '../lib/util';
-import type { DB, Session } from '../types';
+import { AGE_LABEL, type DB, type Session } from '../types';
 
 /** Danışan bazında ödeme durumu haritası (bir kez hesaplanır) */
 export function usePayStates(db: DB, sessions: Session[]) {
@@ -52,6 +52,7 @@ export function SessionRow({
             {showClient ? c?.name ?? 'Silinmiş danışan' : `${s.duration} dk seans`}
             {s.seriesId && <Icon name="repeat" size={14} />}
             {s.mode === 'online' && <span className="tag">online</span>}
+            {s.ageGroup && <span className="tag tag-age">{AGE_LABEL[s.ageGroup]}</span>}
           </div>
           <div className="srow-meta">
             {s.status !== 'planned' && <Chip kind={s.status}>{STATUS_LABEL[s.status]}</Chip>}

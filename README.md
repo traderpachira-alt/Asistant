@@ -5,30 +5,32 @@ Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden *
 
 ## Özellikler
 
-- **Danışanlar:** iletişim bilgileri, seans ücreti, özel notlar, arşivleme, tek dokunuşla arama ve WhatsApp
+- **Danışanlar:** telefon, seans ücreti, özel notlar, arşivleme, tek dokunuşla arama ve WhatsApp
 - **Takvim:** aylık görünüm, gün listesi, çakışma uyarısı
 - **Tekrarlayan seanslar:** haftalık, 2 haftalık ya da 4 haftalık; süresiz veya bir tarihe kadar; tek seansı ya da seriyi silme/bitirme
 - **Seans durumu:** planlandı / yapıldı / gelmedi / iptal. Gelmeyen ya da iptal edilen seansın ücreti isteğe göre borca yazılır
+- **Seans tipi ve yaş grubu:** Yüz yüze / Online ve Çocuk / Ergen / Yetişkin
+- **Akıllı öneri:** yeni seansta danışanın son seansındaki tip, yaş grubu, süre, ücret ve saat otomatik önerilir
 - **Seans notları**
 - **Ödeme takibi:** ödemeler en eski borçlu seanstan başlayarak otomatik dağıtılır. Seans başına ödendi / kısmi / ödenmedi durumu, danışan bazında borç ya da avans, aylık tahsilat ve hak ediş özeti
 - **Gözden kaçmasın:** saati geçip durumu işaretlenmemiş seanslar ve ödeme bekleyenler ana sayfada ve sekme simgesinde gösterilir
 - **Hatırlatmalar:** seanslar `.ics` dosyasıyla iPhone Takvimi'ne aktarılır, hatırlatma bildirimini iPhone Takvimi gösterir. Danışana WhatsApp ile hazır hatırlatma mesajı gönderilebilir
-- **Güvenlik:** PIN kilidi ve uygulamadan çıkınca otomatik kilitlenme
-- **Şifreli senkron:** veriler cihazda AES-256-GCM ile şifrelenip kullanıcının **gizli GitHub Gist**'ine yedeklenir. Telefon ve bilgisayar aynı veriyi görür. Parola cihazdan çıkmaz; GitHub dahil kimse içeriği okuyamaz
+- **Senkron:** veriler kullanıcının **gizli GitHub Gist**'ine yedeklenir. Telefon ve bilgisayar aynı veriyi görür. Ayrı bir parola gerekmez: veri, bağlantı kodundan (GitHub token) türetilen anahtarla AES-256-GCM ile şifrelenir; Gist linkini ele geçiren biri içeriği okuyamaz
 - **İnternetsiz çalışma:** bağlantı gelince otomatik eşitlenir
-- **Şifreli yedek dosyası:** alma ve geri yükleme
+- **Yedek dosyası:** alma ve geri yükleme
+- **Uygulama içi güncelleme:** yeni sürüm yayınlanınca "Yeni sürüm hazır → Güncelle" bandı çıkar; Ayarlar'da "Güncellemeleri denetle" düğmesi de var
 
 ## Veri ve gizlilik
 
 | Nerede | Ne var | Nasıl |
 |---|---|---|
-| Cihaz (IndexedDB) | Tüm veriler | Cihazda tutulur, PIN ile korunur |
-| GitHub Gist (gizli) | Tüm veriler | Şifreli: PBKDF2-SHA256 (310 bin tur) ve AES-256-GCM |
+| Cihaz (IndexedDB) | Tüm veriler | Sadece bu cihazda |
+| GitHub Gist (gizli) | Tüm veriler | Şifreli: anahtar token'dan PBKDF2-SHA256 ile türetilir, AES-256-GCM |
 | Bu depo / GitHub Pages | Sadece uygulama kodu | Danışan verisi **asla** burada olmaz |
 
 Senkron, kayıt bazında birleştirme yapar: her kayıtta en son değiştirilen kazanır ve silmeler korunur. Böylece iki cihazda yapılan değişiklikler birbirini ezmez.
 
-> ⚠️ Senkron parolası unutulursa Gist'teki veri kurtarılamaz.
+> ⚠️ İkinci cihazda yeni token oluşturmayın: ilk cihazda Ayarlar → "Bağlantı kodunu kopyala" ile aynı kodu kullanın. Farklı bir token ile Gist'teki veri açılamaz.
 
 ## Kurulum (bir kerelik)
 
@@ -45,8 +47,8 @@ Senkron, kayıt bazında birleştirme yapar: her kayıtta en son değiştirilen 
 ### Senkronu açma
 
 1. Bir GitHub hesabıyla [sadece `gist` yetkili bir token](https://github.com/settings/tokens/new?scopes=gist&description=Asistan) oluşturun.
-2. Uygulamada **Ayarlar → Şifreli senkron** bölümüne token'ı ve bir parola girin.
-3. Diğer cihazda da aynı token'ı ve aynı parolayı girin. Veriler otomatik gelir.
+2. Uygulamada **Ayarlar → Senkron** bölümüne token'ı (bağlantı kodu) yapıştırın.
+3. Diğer cihazda, ilk cihazdan **"Bağlantı kodunu kopyala"** ile aldığınız aynı kodu girin. Veriler otomatik gelir.
 
 ## Geliştirme
 
