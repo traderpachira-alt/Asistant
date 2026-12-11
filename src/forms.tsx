@@ -380,6 +380,8 @@ function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
   const [name, setName] = useState(existing?.name ?? '');
   const [phone, setPhone] = useState(existing?.phone ?? '');
   const [fee, setFee] = useState(moneyStr(existing?.fee ?? st.db.settings.defaultFee));
+  const [pastDebt, setPastDebt] = useState(moneyStr(existing?.pastDebt));
+  const [pastDebtNote, setPastDebtNote] = useState(existing?.pastDebtNote ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [archived, setArchived] = useState(!!existing?.archived);
 
@@ -390,6 +392,8 @@ function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
       name: name.trim(),
       phone: phone.trim() || undefined,
       fee: parseMoney(fee),
+      pastDebt: parseMoney(pastDebt) || undefined,
+      pastDebtNote: parseMoney(pastDebt) ? pastDebtNote.trim() || undefined : undefined,
       notes: notes.trim() || undefined,
       archived,
     });
@@ -432,6 +436,14 @@ function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
       <Field label="Seans ücreti (₺)">
         <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
       </Field>
+      <Field label="Geçmişten kalan borç (₺)" hint="Uygulamayı kullanmaya başlamadan önceki seanslardan kalan, henüz ödenmemiş tutar. Yoksa boş bırakın.">
+        <input inputMode="decimal" value={pastDebt} onChange={(e) => setPastDebt(e.target.value)} placeholder="0" />
+      </Field>
+      {parseMoney(pastDebt) > 0 && (
+        <Field label="Borç açıklaması">
+          <input value={pastDebtNote} onChange={(e) => setPastDebtNote(e.target.value)} placeholder="ör. Ekim–Kasım 2026, 3 seans" />
+        </Field>
+      )}
       <Field label="Notlar (sadece sizde; senkronda şifrelenir)">
         <textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Başvuru nedeni, önemli bilgiler, iletişim tercihleri…" />
       </Field>

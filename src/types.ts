@@ -12,6 +12,9 @@ export interface Client extends Base {
   email?: string;
   /** Varsayılan seans ücreti (₺) */
   fee: number;
+  /** Uygulamayı kullanmaya başlamadan önceden kalan borç (₺) */
+  pastDebt?: number;
+  pastDebtNote?: string;
   notes?: string;
   archived?: boolean;
   createdAt: number;

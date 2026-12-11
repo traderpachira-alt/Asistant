@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { useForms } from '../forms';
 import { Empty, Icon, go } from '../ui';
 import { SessionRow, usePayStates } from './common';
-import { allLedgers, monthReport, overdueSessions, sessionsOnDay } from '../lib/ledger';
+import { allLedgers, debtSummary, monthReport, overdueSessions, sessionsOnDay } from '../lib/ledger';
 import { addDays, formatDayLong, toDateKey } from '../lib/dates';
 import { isIOS, isStandalone, money, sortBy } from '../lib/util';
 import { InstallGuide } from './Install';
@@ -149,7 +149,7 @@ export function Home() {
             {debtors.slice(0, 6).map(([id, l]) => (
               <button key={id} className="lrow" onClick={() => go(`danisan/${id}`)}>
                 <span>{db.clients[id]?.name}</span>
-                <span className="muted small">{l.unpaidCount} seans</span>
+                <span className="muted small">{debtSummary(l)}</span>
                 <strong className="text-danger">{money(l.balance)}</strong>
               </button>
             ))}

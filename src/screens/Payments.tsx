@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { useForms } from '../forms';
 import { Empty, Header, Icon, go } from '../ui';
 import { Fab } from './common';
-import { allLedgers, monthReport } from '../lib/ledger';
+import { allLedgers, debtSummary, monthReport } from '../lib/ledger';
 import { formatDayShort, formatMonth, parseLocal, todayKey } from '../lib/dates';
 import { money, sortBy } from '../lib/util';
 import { METHOD } from './Clients';
@@ -46,7 +46,7 @@ export function Payments() {
               <div key={id} className="lrow">
                 <button className="lrow-link" onClick={() => go(`danisan/${id}`)}>
                   <span>{db.clients[id]?.name}</span>
-                  <span className="muted small">{l.unpaidCount} ödenmemiş seans</span>
+                  <span className="muted small">{debtSummary(l)} ödenmedi</span>
                 </button>
                 <strong className="text-danger">{money(l.balance)}</strong>
                 <button className="btn small primary" onClick={() => openPayment({ clientId: id })}>

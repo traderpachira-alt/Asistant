@@ -11,7 +11,10 @@ export interface ClientLedger {
   paid: number;
   /** pozitif: danışanın borcu, negatif: avans (fazla ödeme) */
   balance: number;
-  /** seans id -> ödeme durumu (ödemeler eskiden yeniye dağıtılır) */
+  /** Geçmişten kalan borç ve henüz ödenmemiş kısmı */
+  pastDebt: number;
+  pastDebtRemaining: number;
+  /** seans id -> ödeme durumu (ödemeler önce geçmiş borca, sonra eskiden yeniye seanslara dağıtılır) */
   sessionState: Record<ID, PayState>;
   sessionPaid: Record<ID, number>;
   unpaidCount: number;
@@ -24,8 +27,11 @@ export function clientLedger(db: DB, clientId: ID): ClientLedger {
   const paid = Object.values(db.payments)
     .filter((p) => p.clientId === clientId)
     .reduce((t, p) => t + p.amount, 0);
+  const pastDebt = Math.max(0, db.clients[clientId]?.pastDebt ?? 0);
   let pool = paid;
-  let charged = 0;
+  const pastPaid = Math.min(pool, pastDebt);
+  pool -= pastPaid;
+  let charged = pastDebt;
   let unpaidCount = 0;
   const sessionState: Record<ID, PayState> = {};
   const sessionPaid: Record<ID, number> = {};
@@ -43,13 +49,21 @@ export function clientLedger(db: DB, clientId: ID): ClientLedger {
       unpaidCount++;
     }
   }
-  return { charged, paid, balance: charged - paid, sessionState, sessionPaid, unpaidCount };
+  return { charged, paid, balance: charged - paid, pastDebt, pastDebtRemaining: pastDebt - pastPaid, sessionState, sessionPaid, unpaidCount };
 }
 
 export function allLedgers(db: DB): Record<ID, ClientLedger> {
   const out: Record<ID, ClientLedger> = {};
   for (const id of Object.keys(db.clients)) out[id] = clientLedger(db, id);
   return out;
+}
+
+/** Borç özeti metni: "Geçmiş borç + 2 seans" */
+export function debtSummary(l: ClientLedger): string {
+  const parts: string[] = [];
+  if (l.pastDebtRemaining > 0.001) parts.push('Geçmiş borç');
+  if (l.unpaidCount) parts.push(`${l.unpaidCount} seans`);
+  return parts.join(' + ');
 }
 
 export interface MonthReport {

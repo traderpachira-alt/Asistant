@@ -11,6 +11,8 @@ Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden *
 - **Seans durumu:** planlandı / yapıldı / gelmedi / iptal. Gelmeyen ya da iptal edilen seansın ücreti isteğe göre borca yazılır
 - **Seans tipi ve yaş grubu:** Yüz yüze / Online ve Çocuk / Ergen / Yetişkin
 - **Akıllı öneri:** yeni seansta danışanın son seansındaki tip, yaş grubu, süre, ücret ve saat otomatik önerilir
+- **Sıradaki seans:** seans "Yapıldı" olarak işaretlenince, planlı seansı olmayan danışan için 1/2/4 hafta sonrasını öneren pencere açılır; tek seans ya da tekrarlayan seri olarak oluşturulur
+- **Geçmişten kalan borç:** uygulama öncesinden devreden borç danışan kartına girilir; ödemeler önce bu borcu kapatır
 - **Seans notları**
 - **Ödeme takibi:** ödemeler en eski borçlu seanstan başlayarak otomatik dağıtılır. Seans başına ödendi / kısmi / ödenmedi durumu, danışan bazında borç ya da avans, aylık tahsilat ve hak ediş özeti
 - **Gözden kaçmasın:** saati geçip durumu işaretlenmemiş seanslar ve ödeme bekleyenler ana sayfada ve sekme simgesinde gösterilir

@@ -1295,3 +1295,20 @@ code {
 .next-options button.on strong {
   color: var(--primary);
 }
+
+/* ---------- Geçmiş borç ---------- */
+.past-debt {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+
+.past-debt > * + * {
+  margin-top: 0 !important;
+}
+
+.past-debt-amount {
+  text-align: right;
+  font-weight: 700;
+  line-height: 1.8;
+}

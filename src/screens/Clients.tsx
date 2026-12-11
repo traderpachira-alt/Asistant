@@ -131,6 +131,31 @@ export function ClientDetail({ id }: { id: string }) {
         </button>
       </div>
 
+      {l.pastDebt > 0 ? (
+        <button className="card past-debt" onClick={() => openClient(id)}>
+          <span className="grow">
+            <strong>Geçmişten kalan borç</strong>
+            <br />
+            <span className="muted small">{c.pastDebtNote ?? 'Uygulama öncesinden devreden'}</span>
+          </span>
+          <span className="past-debt-amount">
+            {money(l.pastDebt)}
+            <br />
+            {l.pastDebtRemaining <= 0.001 ? (
+              <Chip kind="paid">Ödendi</Chip>
+            ) : l.pastDebtRemaining < l.pastDebt ? (
+              <Chip kind="partial">Kalan {money(l.pastDebtRemaining)}</Chip>
+            ) : (
+              <Chip kind="unpaid">Ödenmedi</Chip>
+            )}
+          </span>
+        </button>
+      ) : (
+        <button className="link small" onClick={() => openClient(id)}>
+          + Geçmişten kalan borç ekle
+        </button>
+      )}
+
       {c.notes && (
         <details className="card notes">
           <summary>Notlar</summary>
