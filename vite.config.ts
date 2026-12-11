@@ -16,7 +16,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon.png', 'icons/icon.svg'],
       manifest: {
-        name: 'Danışman Asistanı',
+        name: 'Asistan',
         short_name: 'Asistan',
         description: 'Seans, danışan ve ödeme takibi',
         lang: 'tr',

@@ -10,7 +10,7 @@ import { addDays, toDateKey, todayKey } from '../lib/dates';
 import { isIOS, isStandalone, money, parseMoney, shareOrDownload } from '../lib/util';
 import type { DB } from '../types';
 
-const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Danisman%20Asistani';
+const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Asistan';
 
 export function Settings() {
   const st = useStore();
@@ -178,7 +178,7 @@ export function Settings() {
         >
           Bu cihazdaki verileri sil
         </button>
-        <p className="muted small center">Danışman Asistanı v{__APP_VERSION__}</p>
+        <p className="muted small center">Asistan v{__APP_VERSION__}</p>
       </section>
 
       {pinSheet && <PinSetup onClose={() => setPinSheet(false)} />}

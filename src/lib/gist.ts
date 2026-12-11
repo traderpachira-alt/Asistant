@@ -75,7 +75,7 @@ export async function createGist(token: string, env: Envelope): Promise<string> 
   const g = (await gh(token, '/gists', {
     method: 'POST',
     body: JSON.stringify({
-      description: 'Danışman Asistanı – şifreli veri (elle düzenlemeyin)',
+      description: 'Asistan – şifreli veri (elle düzenlemeyin)',
       public: false,
       files: { [GIST_FILE]: { content: JSON.stringify(env) } },
     }),

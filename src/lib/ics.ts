@@ -17,7 +17,7 @@ function fold(line: string): string {
 
 export function buildICS(db: DB, sessions: Session[]): string {
   const now = utc(new Date());
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Danisman Asistani//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Asistan//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const s of sessions) {
     const c = db.clients[s.clientId];
     const who = c ? (db.settings.calendarNames === 'full' ? c.name : initials(c.name)) : 'Danışan';

@@ -1,7 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#2f6f6a"/>
-  <rect x="116" y="138" width="280" height="250" rx="34" fill="none" stroke="#fff" stroke-width="26"/>
-  <path d="M116 206h280" stroke="#fff" stroke-width="26"/>
-  <path d="M184 104v66M328 104v66" stroke="#fff" stroke-width="26" stroke-linecap="round"/>
-  <path d="M256 340c-40-26-66-48-66-76a34 34 0 0 1 66-12 34 34 0 0 1 66 12c0 28-26 50-66 76z" fill="#fff"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3f938a"/>
+      <stop offset="1" stop-color="#22544f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- konuşma balonu: danışmanlık / görüşme -->
+  <path d="M164 108h184a68 68 0 0 1 68 68v116a68 68 0 0 1-68 68H246l-82 62a8 8 0 0 1-13-7l9-55a68 68 0 0 1-64-68V176a68 68 0 0 1 68-68z" fill="#fff"/>
+  <!-- kalp -->
+  <path d="M256 318c-50-32-82-60-82-96a42 42 0 0 1 82-14 42 42 0 0 1 82 14c0 36-32 64-82 96z" fill="#2f6f6a"/>
 </svg>

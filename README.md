@@ -1,4 +1,4 @@
-# Danışman Asistanı
+# Asistan
 
 Psikolojik danışmanlar için seans planlama, danışan takibi ve ödeme takibi uygulaması.
 Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden **ana ekrana eklenerek** gerçek bir uygulama gibi çalışır.
@@ -44,7 +44,7 @@ Senkron, kayıt bazında birleştirme yapar: her kayıtta en son değiştirilen 
 
 ### Senkronu açma
 
-1. Bir GitHub hesabıyla [sadece `gist` yetkili bir token](https://github.com/settings/tokens/new?scopes=gist&description=Danisman%20Asistani) oluşturun.
+1. Bir GitHub hesabıyla [sadece `gist` yetkili bir token](https://github.com/settings/tokens/new?scopes=gist&description=Asistan) oluşturun.
 2. Uygulamada **Ayarlar → Şifreli senkron** bölümüne token'ı ve bir parola girin.
 3. Diğer cihazda da aynı token'ı ve aynı parolayı girin. Veriler otomatik gelir.
 
