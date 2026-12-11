@@ -1,0 +1,481 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useStore } from './store';
+import type { ID, PaymentMethod, SessionMode, SessionStatus } from './types';
+import { Field, Icon, Sheet, STATUS_LABEL } from './ui';
+import { activeClients, clientLedger, conflicts } from './lib/ledger';
+import { addDays, formatDayLong, parseLocal, toDateKey, todayKey } from './lib/dates';
+import { money, parseMoney, shareOrDownload, waPhone } from './lib/util';
+import { buildICS } from './lib/ics';
+
+type Open =
+  | { kind: 'session'; id?: ID; date?: string; time?: string; clientId?: ID }
+  | { kind: 'client'; id?: ID }
+  | { kind: 'payment'; id?: ID; clientId?: ID }
+  | null;
+
+interface Forms {
+  openSession(o?: { id?: ID; date?: string; time?: string; clientId?: ID }): void;
+  openClient(id?: ID): void;
+  openPayment(o?: { id?: ID; clientId?: ID }): void;
+}
+
+const Ctx = createContext<Forms | null>(null);
+export const useForms = () => useContext(Ctx)!;
+
+export function FormsProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState<Open>(null);
+  const api = useMemo<Forms>(
+    () => ({
+      openSession: (o = {}) => setOpen({ kind: 'session', ...o }),
+      openClient: (id) => setOpen({ kind: 'client', id }),
+      openPayment: (o = {}) => setOpen({ kind: 'payment', ...o }),
+    }),
+    [],
+  );
+  const close = () => setOpen(null);
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+      {open?.kind === 'session' && <SessionForm {...open} onClose={close} />}
+      {open?.kind === 'client' && <ClientForm id={open.id} onClose={close} />}
+      {open?.kind === 'payment' && <PaymentForm id={open.id} clientId={open.clientId} onClose={close} />}
+    </Ctx.Provider>
+  );
+}
+
+function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented" role="radiogroup">
+      {options.map(([v, label]) => (
+        <button type="button" key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const moneyStr = (n: number | undefined) => (n ? String(n).replace('.', ',') : '');
+
+// ======================= SEANS =======================
+function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: string; time?: string; clientId?: ID; onClose: () => void }) {
+  const st = useStore();
+  const { db } = st;
+  const existing = id ? db.sessions[id] : undefined;
+  const clients = activeClients(db);
+
+  const [cid, setCid] = useState<string>(existing?.clientId ?? clientId ?? clients[0]?.id ?? '__new');
+  const [newName, setNewName] = useState('');
+  const [day, setDay] = useState(existing?.start.slice(0, 10) ?? date ?? todayKey());
+  const [hm, setHm] = useState(existing?.start.slice(11, 16) ?? time ?? '10:00');
+  const [duration, setDuration] = useState(String(existing?.duration ?? db.settings.defaultDuration));
+  const initialFee = existing?.fee ?? db.clients[cid]?.fee ?? db.settings.defaultFee;
+  const [fee, setFee] = useState(moneyStr(initialFee));
+  const [feeTouched, setFeeTouched] = useState(!!existing);
+  const [status, setStatus] = useState<SessionStatus>(existing?.status ?? 'planned');
+  const [charge, setCharge] = useState(!!existing?.charge);
+  const [mode, setMode] = useState<SessionMode>(existing?.mode ?? 'yuzyuze');
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [repeat, setRepeat] = useState(false);
+  const [interval, setInterval] = useState('1');
+  const [endMode, setEndMode] = useState<'none' | 'date'>('none');
+  const [endDate, setEndDate] = useState(toDateKey(addDays(new Date(), 90)));
+
+  const start = `${day}T${hm}`;
+  const dur = parseInt(duration) || 0;
+  const clash = conflicts(db, start, dur, id).filter((s) => s.status !== 'cancelled');
+  const series = existing?.seriesId ? db.series[existing.seriesId] : undefined;
+  const client = db.clients[cid];
+
+  const pickClient = (v: string) => {
+    setCid(v);
+    if (!feeTouched && db.clients[v]) setFee(moneyStr(db.clients[v].fee));
+  };
+
+  const save = () => {
+    let clientId = cid;
+    if (cid === '__new') {
+      if (!newName.trim()) return alert('Danışan adını yazın.');
+      clientId = st.saveClient({ name: newName.trim(), fee: parseMoney(fee) }).id;
+    }
+    if (!day || !hm) return alert('Tarih ve saat seçin.');
+    if (repeat && !existing) {
+      st.createSeries({
+        clientId,
+        startDate: day,
+        time: hm,
+        duration: dur,
+        fee: parseMoney(fee),
+        intervalWeeks: parseInt(interval),
+        endDate: endMode === 'date' ? endDate : undefined,
+        mode,
+      });
+    } else {
+      st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, notes: notes.trim() || undefined });
+    }
+    onClose();
+  };
+
+  const [askDelete, setAskDelete] = useState(false);
+  const remove = () => {
+    if (series && existing?.status === 'planned') return setAskDelete(true);
+    if (confirm('Seans silinsin mi?')) {
+      st.deleteSession(id!);
+      onClose();
+    }
+  };
+
+  const remind = () => {
+    if (!client?.phone) return;
+    const p = waPhone(client.phone);
+    if (!p) return alert('Telefon numarası geçersiz.');
+    const text = `Merhaba ${client.name.split(' ')[0]}, ${formatDayLong(parseLocal(start))} saat ${hm} seansımızı hatırlatmak isterim.${mode === 'online' ? ' (Online)' : ''}`;
+    window.open(`https://wa.me/${p}?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const toCalendar = () => {
+    if (!existing) return;
+    shareOrDownload(`seans-${existing.start.slice(0, 10)}.ics`, buildICS(db, [existing]), 'text/calendar');
+  };
+
+  return (
+    <Sheet
+      title={existing ? 'Seans' : 'Yeni seans'}
+      onClose={onClose}
+      footer={
+        askDelete && existing ? (
+          <div className="stack">
+            <p className="small">Bu seans tekrarlayan bir serinin parçası. Ne silinsin?</p>
+            <button
+              className="btn danger"
+              onClick={() => {
+                st.deleteSession(existing.id, 'one');
+                onClose();
+              }}
+            >
+              Sadece bu seans
+            </button>
+            <button
+              className="btn danger-ghost"
+              onClick={() => {
+                st.deleteSession(existing.id, 'following');
+                onClose();
+              }}
+            >
+              Bu ve sonraki tüm seanslar (seriyi bitir)
+            </button>
+            <button className="btn ghost" onClick={() => setAskDelete(false)}>
+              Vazgeç
+            </button>
+          </div>
+        ) : (
+          <>
+            {existing && (
+              <button className="btn danger-ghost" onClick={remove}>
+                Sil
+              </button>
+            )}
+            <button className="btn primary grow" onClick={save}>
+              Kaydet
+            </button>
+          </>
+        )
+      }
+    >
+      <Field label="Danışan">
+        <select value={cid} onChange={(e) => pickClient(e.target.value)}>
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+          {existing && !clients.find((c) => c.id === existing.clientId) && db.clients[existing.clientId] && (
+            <option value={existing.clientId}>{db.clients[existing.clientId].name} (arşiv)</option>
+          )}
+          <option value="__new">+ Yeni danışan…</option>
+        </select>
+      </Field>
+      {cid === '__new' && (
+        <Field label="Yeni danışanın adı soyadı">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
+        </Field>
+      )}
+      <div className="row2">
+        <Field label="Tarih">
+          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field label="Saat">
+          <input type="time" value={hm} step={300} onChange={(e) => setHm(e.target.value)} />
+        </Field>
+      </div>
+      {clash.length > 0 && (
+        <div className="warn">
+          <Icon name="alert" size={18} /> Bu saatte başka seans var: {clash.map((c) => `${db.clients[c.clientId]?.name ?? '?'} ${c.start.slice(11)}`).join(', ')}
+        </div>
+      )}
+      <div className="row2">
+        <Field label="Süre (dk)">
+          <input type="number" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
+        </Field>
+        <Field label="Ücret (₺)">
+          <input
+            inputMode="decimal"
+            value={fee}
+            onChange={(e) => {
+              setFee(e.target.value);
+              setFeeTouched(true);
+            }}
+          />
+        </Field>
+      </div>
+      <Field label="Şekli">
+        <Segmented value={mode} onChange={setMode} options={[['yuzyuze', 'Yüz yüze'], ['online', 'Online']]} />
+      </Field>
+
+      {!existing && (
+        <label className="check">
+          <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />
+          <span>
+            <Icon name="repeat" size={18} /> Düzenli tekrarla
+          </span>
+        </label>
+      )}
+
+      {repeat && !existing ? (
+        <div className="box">
+          <Field label="Sıklık">
+            <Segmented value={interval} onChange={setInterval} options={[['1', 'Her hafta'], ['2', '2 haftada bir'], ['4', '4 haftada bir']]} />
+          </Field>
+          <Field label="Bitiş">
+            <Segmented value={endMode} onChange={setEndMode} options={[['none', 'Süresiz'], ['date', 'Tarihe kadar']]} />
+          </Field>
+          {endMode === 'date' && (
+            <Field label="Son seans tarihi">
+              <input type="date" value={endDate} min={day} onChange={(e) => setEndDate(e.target.value)} />
+            </Field>
+          )}
+          <p className="muted small">Süresiz seriler için seanslar 12 hafta ilerisine kadar otomatik eklenir ve takvim ilerledikçe yenilenir.</p>
+        </div>
+      ) : (
+        <>
+          <Field label="Durum">
+            <Segmented
+              value={status}
+              onChange={(v) => {
+                setStatus(v);
+                if (v === 'noshow') setCharge(true);
+                if (v === 'cancelled') setCharge(false);
+              }}
+              options={(['planned', 'done', 'noshow', 'cancelled'] as SessionStatus[]).map((s) => [s, STATUS_LABEL[s]])}
+            />
+          </Field>
+          {(status === 'noshow' || status === 'cancelled') && (
+            <label className="check">
+              <input type="checkbox" checked={charge} onChange={(e) => setCharge(e.target.checked)} />
+              <span>Ücret yine de alınacak (borca yazılsın)</span>
+            </label>
+          )}
+          <Field label="Seans notu (sadece sizde; senkronda şifrelenir)">
+            <textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Görüşülen konular, ödevler, bir sonraki seans için notlar…" />
+          </Field>
+        </>
+      )}
+
+      {series && (
+        <p className="muted small">
+          <Icon name="repeat" size={14} /> Tekrarlayan seri: {series.intervalWeeks === 1 ? 'her hafta' : `${series.intervalWeeks} haftada bir`}
+          {series.endDate ? `, ${series.endDate} tarihine kadar` : ', süresiz'}. Buradaki değişiklik sadece bu seansı etkiler.
+        </p>
+      )}
+
+      {existing && (
+        <div className="actions-row">
+          {client?.phone && (
+            <button className="btn ghost" onClick={remind}>
+              <Icon name="message" size={18} /> WhatsApp hatırlat
+            </button>
+          )}
+          <button className="btn ghost" onClick={toCalendar}>
+            <Icon name="calendar" size={18} /> Takvime ekle
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+// ======================= DANIŞAN =======================
+function ClientForm({ id, onClose }: { id?: ID; onClose: () => void }) {
+  const st = useStore();
+  const existing = id ? st.db.clients[id] : undefined;
+  const [name, setName] = useState(existing?.name ?? '');
+  const [phone, setPhone] = useState(existing?.phone ?? '');
+  const [email, setEmail] = useState(existing?.email ?? '');
+  const [fee, setFee] = useState(moneyStr(existing?.fee ?? st.db.settings.defaultFee));
+  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [archived, setArchived] = useState(!!existing?.archived);
+
+  const save = () => {
+    if (!name.trim()) return alert('Ad soyad gerekli.');
+    const c = st.saveClient({
+      id,
+      name: name.trim(),
+      phone: phone.trim() || undefined,
+      email: email.trim() || undefined,
+      fee: parseMoney(fee),
+      notes: notes.trim() || undefined,
+      archived,
+    });
+    onClose();
+    if (!existing) location.hash = `#/danisan/${c.id}`;
+  };
+
+  const remove = () => {
+    if (!existing) return;
+    const n = Object.values(st.db.sessions).filter((s) => s.clientId === id).length;
+    if (!confirm(`${existing.name} ve ona ait ${n} seans ile tüm ödeme kayıtları kalıcı olarak silinecek. Emin misiniz?\n\n(Silmek yerine “Arşivle” seçeneğini kullanabilirsiniz.)`)) return;
+    st.deleteClient(existing.id);
+    onClose();
+    location.hash = '#/danisanlar';
+  };
+
+  return (
+    <Sheet
+      title={existing ? 'Danışanı düzenle' : 'Yeni danışan'}
+      onClose={onClose}
+      footer={
+        <>
+          {existing && (
+            <button className="btn danger-ghost" onClick={remove}>
+              Sil
+            </button>
+          )}
+          <button className="btn primary grow" onClick={save}>
+            Kaydet
+          </button>
+        </>
+      }
+    >
+      <Field label="Ad soyad">
+        <input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!existing} autoComplete="off" />
+      </Field>
+      <Field label="Telefon">
+        <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xx xxx xx xx" />
+      </Field>
+      <Field label="E-posta">
+        <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="off" />
+      </Field>
+      <Field label="Seans ücreti (₺)">
+        <input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+      </Field>
+      <Field label="Notlar (sadece sizde; senkronda şifrelenir)">
+        <textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Başvuru nedeni, önemli bilgiler, iletişim tercihleri…" />
+      </Field>
+      {existing && (
+        <label className="check">
+          <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+          <span>Arşivle (danışmanlık sona erdi, listede gizlensin)</span>
+        </label>
+      )}
+    </Sheet>
+  );
+}
+
+// ======================= ÖDEME =======================
+function PaymentForm({ id, clientId, onClose }: { id?: ID; clientId?: ID; onClose: () => void }) {
+  const st = useStore();
+  const { db } = st;
+  const existing = id ? db.payments[id] : undefined;
+  const clients = activeClients(db);
+  const [cid, setCid] = useState(existing?.clientId ?? clientId ?? clients[0]?.id ?? '');
+  const suggest = (c: string) => {
+    const b = c ? clientLedger(db, c).balance : 0;
+    return b > 0 ? b : db.clients[c]?.fee ?? 0;
+  };
+  const [amount, setAmount] = useState(moneyStr(existing?.amount ?? suggest(cid)));
+  const [date, setDate] = useState(existing?.date ?? todayKey());
+  const [method, setMethod] = useState<PaymentMethod>(existing?.method ?? 'havale');
+  const [note, setNote] = useState(existing?.note ?? '');
+  const balance = cid ? clientLedger(db, cid).balance : 0;
+
+  const save = () => {
+    if (!cid) return alert('Danışan seçin.');
+    const a = parseMoney(amount);
+    if (a <= 0) return alert('Tutar girin.');
+    st.savePayment({ id, clientId: cid, amount: a, date, method, note: note.trim() || undefined });
+    onClose();
+  };
+
+  if (!clients.length && !existing)
+    return (
+      <Sheet title="Ödeme al" onClose={onClose}>
+        <p>Önce bir danışan ekleyin.</p>
+      </Sheet>
+    );
+
+  return (
+    <Sheet
+      title={existing ? 'Ödeme' : 'Ödeme al'}
+      onClose={onClose}
+      footer={
+        <>
+          {existing && (
+            <button
+              className="btn danger-ghost"
+              onClick={() => {
+                if (confirm('Ödeme kaydı silinsin mi?')) {
+                  st.deletePayment(existing.id);
+                  onClose();
+                }
+              }}
+            >
+              Sil
+            </button>
+          )}
+          <button className="btn primary grow" onClick={save}>
+            Kaydet
+          </button>
+        </>
+      }
+    >
+      <Field label="Danışan">
+        <select
+          value={cid}
+          onChange={(e) => {
+            setCid(e.target.value);
+            if (!existing) setAmount(moneyStr(suggest(e.target.value)));
+          }}
+        >
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+          {existing && !clients.find((c) => c.id === existing.clientId) && db.clients[existing.clientId] && (
+            <option value={existing.clientId}>{db.clients[existing.clientId].name} (arşiv)</option>
+          )}
+        </select>
+      </Field>
+      {cid && (
+        <p className={`muted small ${balance > 0 ? 'text-danger' : ''}`}>
+          {balance > 0 ? `Güncel borç: ${money(balance)}` : balance < 0 ? `Avans (fazla ödeme): ${money(-balance)}` : 'Borcu yok.'}
+        </p>
+      )}
+      <div className="row2">
+        <Field label="Tutar (₺)">
+          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Tarih">
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Ödeme şekli">
+        <Segmented value={method} onChange={setMethod} options={[['havale', 'Havale/EFT'], ['nakit', 'Nakit'], ['kart', 'Kart'], ['diger', 'Diğer']]} />
+      </Field>
+      <Field label="Not">
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="İsteğe bağlı" />
+      </Field>
+      <p className="muted small">Ödemeler, danışanın en eski ödenmemiş seansından başlayarak otomatik olarak seanslara dağıtılır.</p>
+    </Sheet>
+  );
+}
