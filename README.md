@@ -3,6 +3,8 @@
 Psikolojik danışmanlar için seans planlama, danışan takibi ve ödeme takibi uygulaması.
 Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden **ana ekrana eklenerek** gerçek bir uygulama gibi çalışır.
 
+> Bu depoda ikinci bir uygulama da var: **[Fitkal](fitkal/README.md)** – spor ve günlük yaşam takibi (https://traderpachira-alt.github.io/Asistant/fitkal/).
+
 ## Özellikler
 
 - **Danışanlar:** telefon, seans ücreti, özel notlar, arşivleme, tek dokunuşla arama ve WhatsApp
