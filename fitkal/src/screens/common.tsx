@@ -41,7 +41,7 @@ export function SyncBadge({ state, onClick }: { state: SyncState; onClick?: () =
   return (
     <button className={`sync-badge sync-${state}`} onClick={onClick} title={label} aria-label={label}>
       <Icon name={state === 'error' ? 'alert' : 'cloud'} size={18} />
-      <span>{state === 'ok' ? 'Eşitlendi' : state === 'syncing' ? 'Eşitleniyor' : state === 'error' ? 'Hata' : state === 'off' ? 'Yalnız bu cihaz' : 'Senkron'}</span>
+      <span>{state === 'ok' ? 'Eşitlendi' : state === 'syncing' ? 'Eşitleniyor' : state === 'error' ? 'Hata' : state === 'off' ? 'Bu cihazda' : 'Senkron'}</span>
     </button>
   );
 }

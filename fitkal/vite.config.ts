@@ -34,12 +34,12 @@ export default defineConfig({
         scope: base,
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f6f4f2',
-        theme_color: '#c2410c',
+        background_color: '#f2f5fa',
+        theme_color: '#0a1c3c',
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png?v=2', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-maskable-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

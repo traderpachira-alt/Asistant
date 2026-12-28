@@ -39,10 +39,14 @@ export function Today({ day: dayParam }: { day?: string }) {
 
   return (
     <div className="page">
-      <header className="hero">
+      <header className="hero aurora">
         <div>
           <p className="muted">{isToday ? formatDayLong(new Date()) : 'Geçmiş gün'}</p>
           <h1>{isToday ? greeting() : formatDayLong(parseLocal(day))}</h1>
+          <p className="hero-sub">
+            {workouts.length ? `${workouts.length} antrenman` : 'Antrenman yok'} • {log?.water ?? 0}/{s.waterGoal} bardak su
+            {habits.length ? ` • ${habitsDone}/${habits.length} alışkanlık` : ''}
+          </p>
         </div>
         <SyncBadge state={syncState} onClick={() => go('ayarlar')} />
       </header>

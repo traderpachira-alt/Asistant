@@ -98,7 +98,9 @@ export function ColumnChart({ data, color, format, goal, goalLabel = 'Hedef', he
   const slot = data.length ? iw / data.length : 0;
   const bw = Math.min(24, Math.max(4, slot * 0.62));
   const y = (v: number) => PAD.t + ih - (v / max) * ih;
-  const every = slot < 20 ? Math.ceil(20 / slot) : 1;
+  // etiketler çakışmasın: en uzun etiketin genişliğine göre seyrelt
+  const labelW = Math.max(...data.map((d) => d.label.length)) * 6.5 + 6;
+  const every = slot > 0 && slot < labelW ? Math.ceil(labelW / slot) : 1;
 
   const bar = (x: number, v: number) => {
     const top = y(v);

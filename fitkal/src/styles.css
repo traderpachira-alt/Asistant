@@ -1,25 +1,29 @@
 :root {
-  --bg: #f6f4f2;
+  /* Kuzey ışıkları: gece mavisi zemin, aurora turkuazı ve moru */
+  --bg: #f2f5fa;
   --card: #ffffff;
-  --text: #1f1a17;
-  --muted: #6f6660;
-  --line: #ebe5e0;
-  --primary: #c2410c;
-  --primary-soft: #fdeee6;
+  --text: #0e1a2f;
+  --muted: #5d6981;
+  --line: #e1e7f0;
+  --primary: #0f766e;
+  --primary-soft: #dff5f0;
   --on-primary: #ffffff;
+  --accent: #6d4ce6;
+  --accent-soft: #eeeafd;
+  --night: #0a1c3c;
   --danger: #c2413b;
   --danger-soft: #fbeaea;
   --warn: #b7791f;
   --warn-soft: #fdf3e1;
-  --ok: #2e7d4f;
-  --ok-soft: #e4f4ea;
+  --ok: #0f766e;
+  --ok-soft: #dff5f0;
   /* Ölçü renkleri (grafik ve takip kartları) – doğrulanmış palet */
+  --c-workout: #00b894;
   --c-water: #257de0;
-  --c-workout: #f47230;
-  --c-weight: #f47230;
-  --c-sleep: #6a4ce2;
-  --c-steps: #00b894;
-  --grid: #ebe5e0;
+  --c-sleep: #ee7fac;
+  --c-steps: #008a17;
+  --c-weight: #6a4ce2;
+  --grid: #e6ebf2;
   --radius: 16px;
   --tabbar-h: 58px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -30,26 +34,29 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12100e;
-    --card: #1f1b18;
-    --text: #f1ece8;
-    --muted: #a59a92;
-    --line: #322b26;
-    --primary: #f08a4b;
-    --primary-soft: #3a2518;
-    --on-primary: #1d120b;
+    --bg: #060c1d;
+    --card: #0e1830;
+    --text: #e7edfb;
+    --muted: #8f9cba;
+    --line: #1c2a48;
+    --primary: #3ee8b5;
+    --primary-soft: #0f3437;
+    --on-primary: #03251d;
+    --accent: #a58bff;
+    --accent-soft: #241f4a;
+    --night: #050b20;
     --danger: #f07c75;
     --danger-soft: #3a1f1e;
     --warn: #e5b05a;
     --warn-soft: #3a2f1a;
-    --ok: #6cc590;
-    --ok-soft: #1b3325;
+    --ok: #3ee8b5;
+    --ok-soft: #0f3437;
+    --c-workout: #00a888;
     --c-water: #338ced;
-    --c-workout: #e76624;
-    --c-weight: #e76624;
-    --c-sleep: #9887ef;
-    --c-steps: #00a888;
-    --grid: #322b26;
+    --c-sleep: #e24d8b;
+    --c-steps: #0aac23;
+    --c-weight: #9887ef;
+    --grid: #1c2a48;
   }
 }
 
@@ -1392,8 +1399,8 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--primary);
-  background: var(--primary-soft);
+  color: var(--accent);
+  background: var(--accent-soft);
   border-radius: 20px;
   padding: 4px 10px;
   font-weight: 600;
@@ -1433,8 +1440,8 @@ code {
 }
 
 .wdot.on i {
-  background: var(--c-workout);
-  border-color: var(--c-workout);
+  background: color-mix(in srgb, var(--c-workout) 82%, #000);
+  border-color: transparent;
   color: #fff;
 }
 
@@ -1540,7 +1547,7 @@ code {
 }
 
 .tracker-btns button:last-child {
-  background: var(--meter);
+  background: color-mix(in srgb, var(--meter) 82%, #000);
   color: #fff;
 }
 
@@ -1628,7 +1635,7 @@ code {
 .habit.done .habit-check {
   background: var(--ok);
   border-color: var(--ok);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .habit.done .grow {
@@ -1704,7 +1711,7 @@ code {
 }
 
 .strip i.on {
-  background: var(--ok);
+  background: var(--c-workout);
 }
 
 /* ---------- Antrenman satırı ---------- */
@@ -2038,4 +2045,73 @@ code {
   font-weight: 700;
   fill: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Kuzey ışıklı başlık (Bugün) ---------- */
+.hero.aurora {
+  position: relative;
+  overflow: hidden;
+  align-items: flex-start;
+  padding: 18px 16px 20px;
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(180deg, #050b20 0%, #0a1c3c 60%, #0b3346 100%);
+  isolation: isolate;
+}
+
+.hero.aurora::before,
+.hero.aurora::after {
+  content: '';
+  position: absolute;
+  inset: -40% -20% auto -20%;
+  height: 120%;
+  z-index: -1;
+  filter: blur(26px);
+  pointer-events: none;
+}
+
+.hero.aurora::before {
+  background: radial-gradient(60% 35% at 30% 62%, rgb(42 245 152 / 0.75), transparent 70%),
+    radial-gradient(45% 30% at 75% 48%, rgb(31 209 193 / 0.6), transparent 70%);
+  animation: aurora 14s ease-in-out infinite alternate;
+}
+
+.hero.aurora::after {
+  background: radial-gradient(50% 28% at 70% 30%, rgb(166 107 255 / 0.65), transparent 70%),
+    radial-gradient(35% 22% at 20% 30%, rgb(224 92 245 / 0.35), transparent 70%);
+  animation: aurora 18s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes aurora {
+  from {
+    transform: translateX(-6%) skewX(-6deg);
+  }
+  to {
+    transform: translateX(6%) skewX(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero.aurora::before,
+  .hero.aurora::after {
+    animation: none;
+  }
+}
+
+.hero.aurora .muted {
+  color: rgb(255 255 255 / 0.75);
+}
+
+.hero.aurora .sync-badge {
+  white-space: nowrap;
+  flex: none;
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.22);
+  color: #fff;
+}
+
+.hero.aurora .hero-sub {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: rgb(255 255 255 / 0.85);
 }

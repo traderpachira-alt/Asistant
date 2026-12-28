@@ -27,3 +27,7 @@ npm run dev:fitkal
 ```
 
 `npm run build` Asistan'ı `dist/`, Fitkal'ı `dist/fitkal/` içine derler; GitHub Actions ikisini birlikte yayınlar.
+
+## Logo ve renkler
+
+Logo, kuzey ışıkları önünde koşan bir sporcu silüetidir. Silüet Fitkal için özgün olarak çizilmiştir (hazır görsel ya da ikon seti kullanılmadı), telif kısıtı yoktur. Uygulama renkleri de aynı temadan gelir: gece mavisi, aurora turkuazı ve moru.
