@@ -30,4 +30,4 @@ npm run dev:fitkal
 
 ## Logo ve renkler
 
-Logo, kuzey ışıkları önünde koşan ve arkası parçacıklara dağılan, baloncuklardan oluşan bir kadın koşucu silüetidir. Silüet Fitkal için özgün olarak çizilmiştir (hazır görsel ya da ikon seti kullanılmadı), telif kısıtı yoktur. Uygulama renkleri de aynı temadan gelir: gece mavisi, aurora turkuazı ve moru.
+Logo, kuzey ışıkları önünde koşan, arkası parçacıklara dağılan bir kadın koşucudur. Figür, uygulama sahibinin lisansına sahip olduğu bir stok illüstrasyondan alınmıştır (yazısı çıkarıldı, renkleri koyu zemine göre ters çevrildi ve aurora tonlarıyla boyandı). Uygulama renkleri de aynı temadan gelir: gece mavisi, aurora turkuazı ve moru.
