@@ -35,8 +35,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,ico,webmanifest}'],
         navigateFallback: 'index.html',
-        // Aynı sitedeki Fitkal uygulamasının sayfalarına karışma
+        // Fitkal ayrı repoya taşındı; eski /fitkal/ adresindeki yönlendirme sayfasına karışma
         navigateFallbackDenylist: [/\/fitkal(\/|$)/],
+        globIgnores: ['fitkal/**'],
         importScripts: ['sw-migrate.js'],
       },
     }),

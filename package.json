@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:fitkal": "vite --config fitkal/vite.config.ts",
-    "build": "tsc -b && tsc -p fitkal && vite build && vite build --config fitkal/vite.config.ts",
+    "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
