@@ -41,6 +41,8 @@ export interface Session extends Base {
   charge?: boolean;
   /** Seans tipi: yüz yüze / online */
   mode?: SessionMode;
+  /** Yüz yüze seansta ödenen oda kirası (₺). Danışanın borcuna eklenmez; kazançtan düşülür. */
+  roomFee?: number;
   /** Yaş grubu */
   ageGroup?: AgeGroup;
   notes?: string;
@@ -62,6 +64,8 @@ export interface Series extends Base {
   /** YYYY-MM-DD (dahil). Yoksa süresiz. */
   endDate?: string;
   mode?: SessionMode;
+  /** Yüz yüze seanslarda oda kirası (₺) */
+  roomFee?: number;
   ageGroup?: AgeGroup;
 }
 

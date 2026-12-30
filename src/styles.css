@@ -1389,3 +1389,7 @@ code {
 .snooze-row > span {
   flex-basis: 100%;
 }
+
+.room-net {
+  margin: -6px 2px 12px;
+}

@@ -80,6 +80,18 @@ export function Payments() {
           <strong>{money(rep.accrued)}</strong>
         </div>
       </div>
+      {rep.roomCost > 0 && (
+        <div className="stats">
+          <div>
+            <span className="muted small">Oda kirası</span>
+            <strong>−{money(rep.roomCost)}</strong>
+          </div>
+          <div>
+            <span className="muted small">Net kazanç</span>
+            <strong>{money(rep.net)}</strong>
+          </div>
+        </div>
+      )}
       <div className="stats four">
         <div>
           <span className="muted small">Yapıldı</span>

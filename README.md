@@ -16,6 +16,7 @@ Mobil öncelikli bir web uygulamasıdır (PWA). iPhone'da App Store gerekmeden *
 - **Geçmişten kalan borç:** uygulama öncesinden devreden borç danışan kartına girilir; ödemeler önce bu borcu kapatır
 - **Seans notları**
 - **Ödeme takibi:** ödemeler en eski borçlu seanstan başlayarak otomatik dağıtılır. Seans başına ödendi / kısmi / ödenmedi durumu, danışan bazında borç ya da avans, aylık tahsilat ve hak ediş özeti
+- **Oda kirası:** yüz yüze seanslarda oda kirası ayrıca girilir; en son girilen tutar yeni seanslarda hazır gelir. Danışanın borcuna eklenmez; aylık özette oda kirası ve net kazanç (hak edilen − oda kirası) gösterilir. Yapılan ve gelinmeyen seansların oda kirası sayılır
 - **Gözden kaçmasın:** saati geçip durumu işaretlenmemiş seanslar ve ödeme bekleyenler ana sayfada ve sekme simgesinde gösterilir
 - **Hatırlatmalar:** seanslar `.ics` dosyasıyla iPhone Takvimi'ne aktarılır, hatırlatma bildirimini iPhone Takvimi gösterir. Danışana WhatsApp ile hazır hatırlatma mesajı gönderilebilir
 - **Senkron:** veriler kullanıcının **gizli GitHub Gist**'ine yedeklenir. Telefon ve bilgisayar aynı veriyi görür. Ayrı bir parola gerekmez: veri, bağlantı kodundan (GitHub token) türetilen anahtarla AES-256-GCM ile şifrelenir; Gist linkini ele geçiren biri içeriği okuyamaz

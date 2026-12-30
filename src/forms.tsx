@@ -8,7 +8,7 @@ import { money, parseMoney, shareOrDownload, waPhone } from './lib/util';
 import { buildICS, buildSeriesICS } from './lib/ics';
 import { seriesLabel } from './lib/recurrence';
 import { DAY_NAMES } from './lib/planning';
-import { nextDate, nextMonthDate, suggestForClient, suggestForMode, upcomingSession, usualIntervalWeeks, type Suggestion } from './lib/suggest';
+import { lastRoomFee, nextDate, nextMonthDate, suggestForClient, suggestForMode, upcomingSession, usualIntervalWeeks, type Suggestion } from './lib/suggest';
 
 type Open =
   | { kind: 'session'; id?: ID; date?: string; time?: string; clientId?: ID }
@@ -94,6 +94,9 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
   const [status, setStatus] = useState<SessionStatus>(existing?.status ?? 'planned');
   const [charge, setCharge] = useState(!!existing?.charge);
   const [mode, setMode] = useState<SessionMode>(existing?.mode ?? initial.mode ?? 'yuzyuze');
+  // Oda kirası: yeni seansta en son girilen oda kirası ön tanımlı gelir
+  const prevRoom = lastRoomFee(db);
+  const [roomFee, setRoomFee] = useState(existing ? (existing.roomFee !== undefined ? moneyStr(existing.roomFee) : '') : prevRoom !== undefined ? moneyStr(prevRoom) : '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [repeat, setRepeat] = useState(false);
   const [interval, setInterval] = useState<'1' | '2' | '4' | 'M'>('1');
@@ -106,6 +109,7 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
 
   const start = `${day}T${hm}`;
   const dur = parseInt(duration) || 0;
+  const room = mode === 'yuzyuze' && roomFee.trim() !== '' ? parseMoney(roomFee) : undefined;
   const clash = conflicts(db, start, dur, id).filter((s) => s.status !== 'cancelled');
   const series = existing?.seriesId ? db.series[existing.seriesId] : undefined;
   const client = db.clients[cid];
@@ -158,10 +162,11 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
         ...(interval === 'M' ? { intervalWeeks: 4, freq: 'monthly' as const } : { intervalWeeks: parseInt(interval) }),
         endDate: endMode === 'date' ? endDate : undefined,
         mode,
+        roomFee: room,
         ageGroup,
       });
     } else {
-      const saved = st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, ageGroup, notes: notes.trim() || undefined });
+      const saved = st.saveSession({ id, clientId, start, duration: dur, fee: parseMoney(fee), status, charge, mode, roomFee: room, ageGroup, notes: notes.trim() || undefined });
       if (status === 'done' && existing?.status !== 'done') return forms.sessionDone(saved.id);
     }
     onClose();
@@ -298,6 +303,22 @@ function SessionForm({ id, date, time, clientId, onClose }: { id?: ID; date?: st
       <Field label="Seans tipi" group>
         <Segmented value={mode} onChange={pickMode} options={[['yuzyuze', MODE_LABEL.yuzyuze], ['online', MODE_LABEL.online]]} />
       </Field>
+      {mode === 'yuzyuze' && (
+        <>
+          <Field label="Oda kirası (₺)">
+            <input inputMode="decimal" value={roomFee} placeholder="0" onChange={(e) => setRoomFee(e.target.value)} />
+          </Field>
+          <p className="muted small room-net">
+            {room ? (
+              <>
+                Bu seanstan kazanç: <strong>{money(parseMoney(fee) - room)}</strong> ({money(parseMoney(fee))} − {money(room)} oda)
+              </>
+            ) : (
+              'Oda kirası danışanın borcuna eklenmez; aylık kazançtan düşülür.'
+            )}
+          </p>
+        </>
+      )}
       <Field label="Yaş grubu" group>
         <Segmented<AgeGroup | ''>
           value={ageGroup ?? ''}
@@ -631,6 +652,7 @@ function NextSessionForm({
   const [toCal, setToCal] = useState(st.local.addToCalendar ?? true);
   const sg = suggestForClient(db, done.clientId);
   const fee = sg?.fee ?? done.fee;
+  const nextRoom = (done.mode ?? 'yuzyuze') === 'yuzyuze' ? (lastRoomFee(db) ?? done.roomFee) : undefined;
   const start = `${day}T${hm}`;
   const clash = conflicts(db, start, done.duration).filter((x) => x.status !== 'cancelled');
 
@@ -641,7 +663,7 @@ function NextSessionForm({
 
   const create = () => {
     if (!day || !hm) return alert('Tarih ve saat seçin.');
-    const base = { clientId: done.clientId, duration: done.duration, fee, mode: done.mode, ageGroup: done.ageGroup };
+    const base = { clientId: done.clientId, duration: done.duration, fee, mode: done.mode, roomFee: nextRoom, ageGroup: done.ageGroup };
     if (toCal !== (st.local.addToCalendar ?? true)) st.updateLocal({ addToCalendar: toCal });
     // Planlanınca planlama ertelemesi kalksın
     if (client.planSnoozeUntil) st.saveClient({ ...client, planSnoozeUntil: undefined });
@@ -711,6 +733,7 @@ function NextSessionForm({
       <p className="muted small">
         {MODE_LABEL[done.mode ?? 'yuzyuze']}
         {done.ageGroup ? ` • ${AGE_LABEL[done.ageGroup]}` : ''} • {done.duration} dk • {money(fee)}
+        {nextRoom ? ` • oda ${money(nextRoom)}` : ''}
       </p>
       <label className="check">
         <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />

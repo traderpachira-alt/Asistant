@@ -66,9 +66,16 @@ export function debtSummary(l: ClientLedger): string {
   return parts.join(' + ');
 }
 
+/** Oda kirası bu seans için ödenmiş sayılır mı: yüz yüze ve yapıldı / gelmedi (oda tutulmuştu) */
+export const isRoomPaid = (s: Session) => (s.mode ?? 'yuzyuze') === 'yuzyuze' && (s.status === 'done' || s.status === 'noshow') && (s.roomFee ?? 0) > 0;
+
 export interface MonthReport {
   collected: number;
   accrued: number;
+  /** Bu ay ödenen oda kirası */
+  roomCost: number;
+  /** Hak edilen − oda kirası */
+  net: number;
   doneCount: number;
   cancelledCount: number;
   noshowCount: number;
@@ -77,16 +84,18 @@ export interface MonthReport {
 
 /** monthKey: YYYY-MM */
 export function monthReport(db: DB, monthKey: string): MonthReport {
-  const r: MonthReport = { collected: 0, accrued: 0, doneCount: 0, cancelledCount: 0, noshowCount: 0, plannedCount: 0 };
+  const r: MonthReport = { collected: 0, accrued: 0, roomCost: 0, net: 0, doneCount: 0, cancelledCount: 0, noshowCount: 0, plannedCount: 0 };
   for (const p of Object.values(db.payments)) if (p.date.startsWith(monthKey)) r.collected += p.amount;
   for (const s of Object.values(db.sessions)) {
     if (!s.start.startsWith(monthKey)) continue;
     if (isCharged(s)) r.accrued += s.fee;
+    if (isRoomPaid(s)) r.roomCost += s.roomFee!;
     if (s.status === 'done') r.doneCount++;
     else if (s.status === 'cancelled') r.cancelledCount++;
     else if (s.status === 'noshow') r.noshowCount++;
     else r.plannedCount++;
   }
+  r.net = r.accrued - r.roomCost;
   return r;
 }
 

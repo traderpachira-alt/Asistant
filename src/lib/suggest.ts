@@ -35,6 +35,24 @@ export function suggestForMode(db: DB, mode: SessionMode, clientId: ID): Suggest
   return last ? { duration: last.duration, fee: last.fee } : null;
 }
 
+/** En son girilen oda kirası (tüm danışanlar): yeni yüz yüze seansta ön tanımlı gelir */
+export function lastRoomFee(db: DB): number | undefined {
+  let best: Session | undefined;
+  for (const s of Object.values(db.sessions)) {
+    if (s.roomFee === undefined || (s.mode ?? 'yuzyuze') !== 'yuzyuze') continue;
+    if (!best || s.updatedAt > best.updatedAt || (s.updatedAt === best.updatedAt && s.start > best.start)) best = s;
+  }
+  let r = best?.roomFee;
+  let at = best?.updatedAt ?? -1;
+  for (const s of Object.values(db.series)) {
+    if (s.roomFee !== undefined && (s.mode ?? 'yuzyuze') === 'yuzyuze' && s.updatedAt > at) {
+      r = s.roomFee;
+      at = s.updatedAt;
+    }
+  }
+  return r;
+}
+
 /** Danışanın bugünden sonra planlı seansı var mı */
 export function upcomingSession(db: DB, clientId: ID, now = new Date()): Session | undefined {
   const nowKey = toLocalISO(now);
